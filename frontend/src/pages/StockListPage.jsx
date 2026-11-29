@@ -81,9 +81,17 @@ export default function StockListPage() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const toggleSector = (event, targetSector) => {
+    event.stopPropagation();
+    updateParams({ sector: sector === targetSector ? '' : targetSector, page: 1 });
+  };
+
   const data = result.data;
   const items = data?.items || [];
   const hasFilter = Boolean(q || sector);
+  const isTyping = query.trim() !== q;
+  const isInitialLoading = result.loading && items.length === 0;
+  const isRefetching = result.loading && items.length > 0;
   const listKey = `${q}|${sector}|${page}`;
 
   return (
@@ -94,7 +102,7 @@ export default function StockListPage() {
       />
 
       <Card padded={false} className="animate-fade-up overflow-hidden">
-        <div className="flex flex-col gap-3 border-b border-border bg-surface px-5 py-3.5 sm:flex-row sm:items-center sm:px-6">
+        <div className="relative flex flex-col gap-3 border-b border-border bg-surface px-5 py-3.5 sm:flex-row sm:items-center sm:px-6">
           <Input
             icon={Search}
             type="search"
@@ -126,7 +134,7 @@ export default function StockListPage() {
               <button
                 type="button"
                 onClick={resetFilters}
-                className="animate-dropdown-in inline-flex h-7 items-center gap-1 rounded-md border border-border bg-bg px-2.5 text-xs text-text-muted transition-colors duration-150 hover:border-border-strong hover:bg-surface-2 hover:text-text"
+                className="animate-dropdown-in inline-flex h-7 items-center gap-1 rounded-md border border-border bg-bg px-2.5 text-xs text-text-muted transition-all duration-150 hover:border-border-strong hover:bg-surface-2 hover:text-text active:scale-95"
               >
                 <X className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                 Reset
@@ -134,17 +142,25 @@ export default function StockListPage() {
             )}
             {data && (
               <span
-                className={`num inline-flex h-7 items-center rounded-md border border-border bg-bg px-2.5 text-xs text-text-muted transition-opacity duration-200 ${
-                  result.loading ? 'opacity-50' : 'opacity-100'
+                key={`total-${data.total}`}
+                className={`animate-pop-in num inline-flex h-7 items-center rounded-md border border-border bg-bg px-2.5 text-xs text-text-muted transition-opacity duration-200 ${
+                  result.loading || isTyping ? 'opacity-50' : 'opacity-100'
                 }`}
               >
                 {number(data.total, 0)} hasil
               </span>
             )}
           </div>
+
+          {/* Subtle progress sweep during refetch */}
+          {isRefetching && (
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] overflow-hidden bg-surface-2" aria-hidden="true">
+              <div className="animate-scan-bar h-full w-1/3 rounded-full bg-iris/80" />
+            </div>
+          )}
         </div>
 
-        {result.loading && (
+        {isInitialLoading && (
           <div className="space-y-1.5 p-5 sm:p-6">
             {Array.from({ length: 8 }, (_, i) => (
               <Skeleton key={i} className="h-14" />
@@ -154,22 +170,24 @@ export default function StockListPage() {
 
         {result.error && <ErrorState error={result.error} onRetry={result.reload} />}
 
-        {data && items.length === 0 && (
-          <EmptyState
-            message={hasFilter || page > 1 ? 'Tidak ada saham yang cocok dengan filter.' : 'Belum ada data saham.'}
-            action={
-              (hasFilter || page > 1) && (
-                <Button size="sm" onClick={resetFilters}>
-                  Hapus filter
-                </Button>
-              )
-            }
-          />
+        {data && !result.loading && items.length === 0 && (
+          <div className="animate-fade-up">
+            <EmptyState
+              message={hasFilter || page > 1 ? 'Tidak ada saham yang cocok dengan filter.' : 'Belum ada data saham.'}
+              action={
+                (hasFilter || page > 1) && (
+                  <Button size="sm" onClick={resetFilters} className="transition-transform duration-150 active:scale-95">
+                    Hapus filter
+                  </Button>
+                )
+              }
+            />
+          </div>
         )}
 
         {items.length > 0 && (
           <>
-            <TableWrap>
+            <TableWrap className={`transition-opacity duration-200 ${isRefetching ? 'pointer-events-none opacity-60' : 'opacity-100'}`}>
               <Table className="table-fixed">
                 <THead>
                   <tr>
@@ -190,14 +208,15 @@ export default function StockListPage() {
                 <TBody key={listKey}>
                   {items.map((stock, idx) => {
                     const tone = toneOf(stock.summary?.change_pct);
-                    const delay = Math.min(idx, 10) * 18;
+                    const delay = Math.min(idx, 8) * 14;
+                    const sectorActive = Boolean(stock.sector && sector === stock.sector);
 
                     return (
                       <Tr
                         key={stock.stock_id}
                         onClick={() => navigate(`/stocks/${stock.ticker}`)}
                         style={{ animationDelay: `${delay}ms` }}
-                        className="group animate-fade-up"
+                        className="group animate-fade-up active:bg-surface-2/80"
                       >
                         <Td className="relative h-16 px-5 sm:px-6">
                           {/* Adaptive Semantic Hover Accent */}
@@ -224,9 +243,18 @@ export default function StockListPage() {
                         <Td className="h-16 truncate px-5 text-sm text-text sm:px-6">{stock.company_name}</Td>
                         <Td className="hidden h-16 px-5 lg:table-cell sm:px-6">
                           {stock.sector ? (
-                            <span className="inline-flex h-6 items-center rounded-md border border-border bg-bg px-2 text-xs text-text-muted transition-colors duration-150 group-hover:border-border-strong">
+                            <button
+                              type="button"
+                              onClick={(e) => toggleSector(e, stock.sector)}
+                              title={sectorActive ? 'Hapus filter sektor' : `Filter sektor ${stock.sector}`}
+                              className={`inline-flex h-6 items-center rounded-md border px-2 text-xs transition-all duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-iris ${
+                                sectorActive
+                                  ? 'border-iris/40 bg-iris/10 font-medium text-iris'
+                                  : 'border-border bg-bg text-text-muted hover:border-iris/40 hover:bg-iris/[0.06] hover:text-iris group-hover:border-border-strong'
+                              }`}
+                            >
                               {stock.sector}
-                            </span>
+                            </button>
                           ) : (
                             <span className="text-text-muted">–</span>
                           )}
@@ -253,12 +281,29 @@ export default function StockListPage() {
                   Halaman {data.page} dari {data.lastPage}
                 </p>
                 <div className="flex gap-2">
-                  <Button size="sm" icon={ChevronLeft} disabled={data.page <= 1} onClick={() => goToPage(data.page - 1)}>
+                  <Button
+                    size="sm"
+                    disabled={data.page <= 1 || result.loading}
+                    onClick={() => goToPage(data.page - 1)}
+                    className="group transition-transform duration-150 active:scale-[0.97]"
+                  >
+                    <ChevronLeft
+                      className="h-4 w-4 transition-transform duration-150 group-hover:-translate-x-0.5"
+                      aria-hidden="true"
+                    />
                     Sebelumnya
                   </Button>
-                  <Button size="sm" disabled={data.page >= data.lastPage} onClick={() => goToPage(data.page + 1)}>
+                  <Button
+                    size="sm"
+                    disabled={data.page >= data.lastPage || result.loading}
+                    onClick={() => goToPage(data.page + 1)}
+                    className="group transition-transform duration-150 active:scale-[0.97]"
+                  >
                     Berikutnya
-                    <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                    <ChevronRight
+                      className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5"
+                      aria-hidden="true"
+                    />
                   </Button>
                 </div>
               </nav>

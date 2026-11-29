@@ -1,6 +1,16 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowRight, MessageSquareText, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import {
+  ArrowRight,
+  Check,
+  ChevronRight,
+  Copy,
+  MessageSquareText,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  Trash2,
+} from 'lucide-react';
 import { Button, EmptyState, ErrorState, PageHeader, Skeleton, SkeletonText, Tabs } from '../components/ui';
 import AnalysisResult from '../components/AnalysisResult';
 import ConfirmModal from '../components/ConfirmModal';
@@ -28,10 +38,8 @@ function TypeTag({ session }) {
   const isChat = session.kind === 'chat';
   return (
     <span
-      className={`inline-flex h-5 items-center rounded-[6px] border px-2 text-[11px] font-medium ${
-        isChat
-          ? 'border-iris/30 bg-iris/10 text-iris'
-          : 'border-border bg-bg text-text-muted'
+      className={`inline-flex h-5 items-center rounded-[6px] border px-2 text-[11px] font-medium transition-colors duration-150 ${
+        isChat ? 'border-iris/30 bg-iris/10 text-iris' : 'border-border bg-bg text-text-muted'
       }`}
     >
       {sessionLabel(session)}
@@ -39,37 +47,111 @@ function TypeTag({ session }) {
   );
 }
 
-function SessionList({ sessions, selectedId, onSelect }) {
+function CopyReplyButton({ text }) {
+  const [copied, setCopied] = useState(false);
+  const timerRef = useRef(null);
+
+  useEffect(() => () => clearTimeout(timerRef.current), []);
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard?.writeText(text);
+      setCopied(true);
+      clearTimeout(timerRef.current);
+      timerRef.current = setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Abaikan jika izin clipboard dibatasi browser
+    }
+  };
+
   return (
-    <ul className="flex-1 divide-y divide-border overflow-y-auto">
-      {sessions.map((item) => {
+    <button
+      type="button"
+      onClick={handleCopy}
+      className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium transition-all duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-iris ${
+        copied
+          ? 'bg-iris/10 text-iris'
+          : 'text-text-muted opacity-70 hover:bg-surface-2 hover:text-text hover:opacity-100'
+      }`}
+      aria-label={copied ? 'Jawaban disalin' : 'Salin jawaban AI'}
+    >
+      {copied ? (
+        <>
+          <Check className="animate-pop-in h-3 w-3" strokeWidth={2.25} aria-hidden="true" />
+          <span>Disalin</span>
+        </>
+      ) : (
+        <>
+          <Copy className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+          <span>Salin</span>
+        </>
+      )}
+    </button>
+  );
+}
+
+function SessionList({ sessions, selectedId, deletingId, listKey, listAnim, onSelect }) {
+  return (
+    <ul key={listKey} className={`flex-1 divide-y divide-border overflow-y-auto ${listAnim}`}>
+      {sessions.map((item, idx) => {
         const active = item.session_id === selectedId;
+        const isDeleting = item.session_id === deletingId;
         const countLabel =
           item.kind === 'chat' ? `${number(item.messages_count, 0)} pesan` : `${number(item.analyses_count, 0)} versi`;
+
         return (
-          <li key={item.session_id}>
+          <li
+            key={item.session_id}
+            style={{ animationDelay: `${Math.min(idx, 7) * 30}ms` }}
+            className={`animate-fade-up transition-opacity duration-200 ${isDeleting ? 'pointer-events-none opacity-45' : ''}`}
+          >
             <button
               type="button"
               onClick={() => onSelect(item.session_id)}
-              className={`relative block w-full px-5 py-4 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-iris ${
+              aria-current={active ? 'true' : undefined}
+              className={`group relative block w-full px-5 py-4 text-left transition-all duration-150 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-iris ${
                 active ? 'bg-surface-2' : 'hover:bg-surface-2/60'
               }`}
             >
-              {active && <span className="absolute inset-y-0 left-0 w-[3px] bg-iris" aria-hidden="true" />}
+              {/* Animated left accent bar */}
+              <span
+                className={`absolute inset-y-0 left-0 w-[3px] origin-center bg-iris transition-transform duration-200 ease-out ${
+                  active ? 'scale-y-100' : 'scale-y-0 group-hover:scale-y-35'
+                }`}
+                aria-hidden="true"
+              />
+
               <div className="flex items-center gap-2">
-                <StockLogo ticker={item.stock?.ticker} size="sm" />
+                <span className="transition-transform duration-150 group-hover:scale-105">
+                  <StockLogo ticker={item.stock?.ticker} size="sm" />
+                </span>
                 <span className="num text-sm font-medium text-text">{item.stock?.ticker || `#${item.stock_id}`}</span>
                 <TypeTag session={item} />
                 <span className="num ml-auto text-xs text-text-muted">{dateTime(item.updated_at)}</span>
               </div>
-              <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-text-muted">{item.preview}</p>
+
+              <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-text-muted transition-colors duration-150 group-hover:text-text/80">
+                {item.preview}
+              </p>
+
               <div className="mt-2.5 flex items-center justify-between gap-2">
                 <span className="num inline-flex h-5 items-center rounded border border-border bg-bg px-2 text-[11px] text-text-muted">
                   {countLabel}
                 </span>
-                {item.stock?.company_name && (
-                  <span className="truncate text-[11px] text-text-muted">{item.stock.company_name}</span>
-                )}
+                <div className="flex min-w-0 items-center gap-1">
+                  {item.stock?.company_name && (
+                    <span className="truncate text-[11px] text-text-muted">{item.stock.company_name}</span>
+                  )}
+                  <ChevronRight
+                    className={`h-3.5 w-3.5 shrink-0 transition-all duration-150 ${
+                      active
+                        ? 'translate-x-0 text-iris opacity-100'
+                        : '-translate-x-1 text-text-muted opacity-0 group-hover:translate-x-0 group-hover:opacity-75'
+                    }`}
+                    strokeWidth={2}
+                    aria-hidden="true"
+                  />
+                </div>
               </div>
             </button>
           </li>
@@ -85,11 +167,18 @@ function ChatDetail({ session, onDelete }) {
   const chatUrl = `/ai-analysis?ticker=${ticker}&mode=chat&session=${session.session_id}`;
 
   return (
-    <div className="flex h-full min-h-[620px] flex-col rounded-cards bg-surface shadow-subtle">
+    <div
+      key={`chat-${session.session_id}`}
+      className="animate-fade-up flex h-full min-h-[620px] flex-col overflow-hidden rounded-cards bg-surface shadow-subtle"
+    >
       {/* Sticky Reader Header */}
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4 sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
-          {ticker && <StockLogo ticker={ticker} size="md" />}
+          {ticker && (
+            <span className="animate-pop-in inline-flex">
+              <StockLogo ticker={ticker} size="md" />
+            </span>
+          )}
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <span className="num inline-flex h-6 items-center rounded-md border border-border bg-bg px-2 text-xs font-medium text-text">
@@ -107,10 +196,23 @@ function ChatDetail({ session, onDelete }) {
         </div>
 
         <div className="flex items-center gap-2">
-          <Button as={Link} to={chatUrl} size="sm" variant="primary" icon={MessageSquareText}>
+          <Button
+            as={Link}
+            to={chatUrl}
+            size="sm"
+            variant="primary"
+            icon={MessageSquareText}
+            className="transition-transform duration-150 active:scale-[0.97]"
+          >
             Lanjutkan percakapan
           </Button>
-          <Button size="sm" variant="ghost" icon={Trash2} onClick={onDelete} className="text-text-muted hover:text-down">
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={Trash2}
+            onClick={onDelete}
+            className="text-text-muted transition-all duration-150 hover:bg-down/10 hover:text-down active:scale-95"
+          >
             Hapus
           </Button>
         </div>
@@ -119,32 +221,47 @@ function ChatDetail({ session, onDelete }) {
       {/* Full Scrollable Conversation Transcript */}
       <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5 sm:px-6">
         {messages.loading && (
-          <div className="space-y-3">
-            <Skeleton className="h-16 w-2/3" />
-            <Skeleton className="h-28 w-full" />
-            <Skeleton className="h-14 w-1/2" />
+          <div className="space-y-4">
+            <div className="flex justify-end">
+              <Skeleton className="h-12 w-2/3" />
+            </div>
+            <Skeleton className="h-28 w-11/12" />
+            <div className="flex justify-end">
+              <Skeleton className="h-10 w-1/2" />
+            </div>
           </div>
         )}
 
         {messages.error && <ErrorState error={messages.error} onRetry={messages.reload} />}
 
         {!messages.loading && !messages.error && (!messages.data || messages.data.length === 0) && (
-          <p className="text-sm leading-relaxed text-text-muted">{session.preview}</p>
+          <p className="animate-fade-up text-sm leading-relaxed text-text-muted">{session.preview}</p>
         )}
 
         {messages.data &&
-          messages.data.map((m) =>
+          messages.data.map((m, idx) =>
             m.role === 'user' ? (
-              <div key={m.message_id || m.created_at} className="flex flex-col items-end">
+              <div
+                key={m.message_id || `${m.created_at}-${idx}`}
+                style={{ animationDelay: `${Math.min(idx, 5) * 35}ms` }}
+                className="animate-fade-up flex flex-col items-end"
+              >
                 <div className="max-w-[85%] rounded-lg border border-border bg-surface-2 px-4 py-3 text-sm text-text">
                   <p className="whitespace-pre-wrap wrap-break-word">{m.content}</p>
                 </div>
                 {m.created_at && <span className="num mt-1 text-[11px] text-text-muted">{dateTime(m.created_at)}</span>}
               </div>
             ) : (
-              <div key={m.message_id || m.created_at} className="max-w-[94%] rounded-lg border border-border bg-bg/60 p-4">
+              <div
+                key={m.message_id || `${m.created_at}-${idx}`}
+                style={{ animationDelay: `${Math.min(idx, 5) * 35}ms` }}
+                className="animate-fade-up max-w-[94%] rounded-lg border border-border bg-bg/60 p-4 transition-colors duration-150 hover:border-border-strong"
+              >
                 <MarkdownText text={m.content} />
-                {m.created_at && <p className="num mt-2 text-[11px] text-text-muted">{dateTime(m.created_at)}</p>}
+                <div className="mt-2.5 flex items-center justify-between gap-3 border-t border-border/60 pt-2">
+                  <span className="num text-[11px] text-text-muted">{m.created_at ? dateTime(m.created_at) : ''}</span>
+                  <CopyReplyButton text={m.content} />
+                </div>
               </div>
             ),
           )}
@@ -155,10 +272,13 @@ function ChatDetail({ session, onDelete }) {
         <span className="text-xs text-text-muted">Bukan saran investasi. Lakukan riset mandiri.</span>
         <Link
           to={chatUrl}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-text transition-colors duration-150 hover:text-iris"
+          className="group inline-flex items-center gap-1.5 text-xs font-medium text-text transition-colors duration-150 hover:text-iris"
         >
           <span>Lanjutkan percakapan di Analisis AI</span>
-          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          <ArrowRight
+            className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
+            aria-hidden="true"
+          />
         </Link>
       </footer>
     </div>
@@ -167,19 +287,42 @@ function ChatDetail({ session, onDelete }) {
 
 function AnalysisDetail({ detail, versionId, onVersion, onReanalyze, onDelete, running }) {
   const { session, analyses } = detail;
-  const current = analyses.find((a) => a.ai_analysis_id === versionId) || analyses[0];
+  const currentIndex = Math.max(
+    0,
+    analyses.findIndex((a) => a.ai_analysis_id === versionId),
+  );
+  const current = analyses[currentIndex] || analyses[0];
+
+  const [versionAnim, setVersionAnim] = useState('');
+
   const versions = analyses.map((a, index) => ({
     value: String(a.ai_analysis_id),
     label: `Versi ${analyses.length - index}`,
   }));
   const ticker = session.stock?.ticker || '';
 
+  const handleVersionChange = (nextVal) => {
+    const nextId = Number(nextVal);
+    const nextIdx = analyses.findIndex((a) => a.ai_analysis_id === nextId);
+    if (nextIdx !== -1 && nextIdx !== currentIndex) {
+      setVersionAnim(nextIdx > currentIndex ? 'animate-tab-from-right' : 'animate-tab-from-left');
+    }
+    onVersion(nextId);
+  };
+
   return (
-    <div className="flex h-full min-h-[620px] flex-col rounded-cards bg-surface shadow-subtle">
+    <div
+      key={`analysis-${session.session_id}`}
+      className="animate-fade-up flex h-full min-h-[620px] flex-col overflow-hidden rounded-cards bg-surface shadow-subtle"
+    >
       {/* Sticky Reader Header */}
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4 sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
-          {ticker && <StockLogo ticker={ticker} size="md" />}
+          {ticker && (
+            <span className="animate-pop-in inline-flex">
+              <StockLogo ticker={ticker} size="md" />
+            </span>
+          )}
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <span className="num inline-flex h-6 items-center rounded-md border border-border bg-bg px-2 text-xs font-medium text-text">
@@ -204,11 +347,24 @@ function AnalysisDetail({ detail, versionId, onVersion, onReanalyze, onDelete, r
               label="Versi analisis"
               items={versions}
               value={String(current?.ai_analysis_id)}
-              onChange={(value) => onVersion(Number(value))}
+              onChange={handleVersionChange}
             />
           )}
-          <Button size="sm" icon={RefreshCw} onClick={onReanalyze} disabled={running}>
-            {running ? 'Menganalisis…' : 'Analisis ulang'}
+          <Button
+            size="sm"
+            icon={running ? undefined : RefreshCw}
+            onClick={onReanalyze}
+            disabled={running}
+            className="transition-transform duration-150 active:scale-[0.97]"
+          >
+            {running ? (
+              <>
+                <RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                <span>Menganalisis…</span>
+              </>
+            ) : (
+              'Analisis ulang'
+            )}
           </Button>
           <Button
             size="sm"
@@ -216,7 +372,7 @@ function AnalysisDetail({ detail, versionId, onVersion, onReanalyze, onDelete, r
             icon={Trash2}
             onClick={onDelete}
             disabled={running}
-            className="text-text-muted hover:text-down"
+            className="text-text-muted transition-all duration-150 hover:bg-down/10 hover:text-down active:scale-95"
           >
             Hapus
           </Button>
@@ -226,21 +382,29 @@ function AnalysisDetail({ detail, versionId, onVersion, onReanalyze, onDelete, r
       {/* Full Scrollable Body */}
       <div className="flex-1 overflow-y-auto">
         {running && (
-          <div className="border-b border-border p-5 sm:p-6">
-            <p className="mb-4 flex items-center gap-2 text-sm text-text-muted" aria-live="polite">
-              <span className="h-2 w-2 animate-pulse rounded-full bg-iris" aria-hidden="true" />
-              AI sedang menyusun versi baru. Proses ini bisa memakan waktu hingga satu menit.
-            </p>
-            <SkeletonText lines={6} />
+          <div className="animate-fade-up border-b border-border bg-iris/[0.03] p-5 sm:p-6" aria-live="polite">
+            <div className="flex items-center gap-2.5 text-sm text-text">
+              <span className="relative flex h-2.5 w-2.5" aria-hidden="true">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-iris opacity-60" />
+                <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-iris" />
+              </span>
+              <span className="font-medium">AI sedang menyusun versi baru untuk {ticker}…</span>
+            </div>
+            <div className="relative mt-3 mb-4 h-1 w-full overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
+              <div className="animate-scan-bar h-full w-1/3 rounded-full bg-iris/80" />
+            </div>
+            <SkeletonText lines={5} />
           </div>
         )}
 
         {current && (
-          <AnalysisResult
-            analysis={{ ...current, session }}
-            ticker={ticker}
-            companyName={session.stock?.company_name}
-          />
+          <div key={current.ai_analysis_id} className={versionAnim}>
+            <AnalysisResult
+              analysis={{ ...current, analysis_id: current.ai_analysis_id, session }}
+              ticker={ticker}
+              companyName={session.stock?.company_name}
+            />
+          </div>
         )}
       </div>
 
@@ -251,10 +415,13 @@ function AnalysisDetail({ detail, versionId, onVersion, onReanalyze, onDelete, r
         </span>
         <Link
           to={ticker ? `/ai-analysis?ticker=${ticker}` : '/ai-analysis'}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-text transition-colors duration-150 hover:text-iris"
+          className="group inline-flex items-center gap-1.5 text-xs font-medium text-text transition-colors duration-150 hover:text-iris"
         >
           <span>Buka di Analisis AI</span>
-          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          <ArrowRight
+            className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
+            aria-hidden="true"
+          />
         </Link>
       </footer>
     </div>
@@ -273,6 +440,7 @@ export default function AnalysisHistoryPage() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [running, setRunning] = useState(false);
+  const [listAnim, setListAnim] = useState('');
 
   const stocks = useAsync((opts) => loadEquities(opts), []);
   const stock = stocks.data?.find((s) => s.ticker === ticker) || null;
@@ -297,6 +465,20 @@ export default function AnalysisHistoryPage() {
       else next.set(key, String(value));
     });
     setSearchParams(next, { replace: true });
+  };
+
+  const handleKindChange = (nextKind) => {
+    const prevIdx = KINDS.findIndex((k) => k.value === kind);
+    const nextIdx = KINDS.findIndex((k) => k.value === nextKind);
+    if (prevIdx !== nextIdx) {
+      setListAnim(nextIdx > prevIdx ? 'animate-tab-from-right' : 'animate-tab-from-left');
+    }
+    updateParams({ kind: nextKind, session: null, id: null });
+  };
+
+  const resetFilters = () => {
+    setListAnim('animate-tab-from-left');
+    updateParams({ kind: '', ticker: '', session: null, id: null });
   };
 
   const reanalyze = async () => {
@@ -336,17 +518,30 @@ export default function AnalysisHistoryPage() {
     }
   };
 
+  const hasActiveFilter = Boolean(kind || stock);
+
   let detailBody;
   if (sessions.loading || (selected?.kind === 'analysis' && detail.loading)) {
     detailBody = (
       <div className="flex min-h-[620px] flex-col rounded-cards bg-surface p-6 shadow-subtle">
-        <Skeleton className="h-8 w-48" />
-        <Skeleton className="mt-6 flex-1" />
+        <div className="flex items-center justify-between gap-3 border-b border-border pb-4">
+          <div className="flex items-center gap-3">
+            <Skeleton className="h-9 w-9 rounded-lg" />
+            <div className="space-y-1.5">
+              <Skeleton className="h-4 w-36" />
+              <Skeleton className="h-3 w-48" />
+            </div>
+          </div>
+          <Skeleton className="h-8 w-28" />
+        </div>
+        <div className="mt-6">
+          <SkeletonText lines={10} />
+        </div>
       </div>
     );
   } else if (!selected) {
     detailBody = (
-      <div className="flex min-h-[620px] items-center justify-center rounded-cards bg-surface p-6 shadow-subtle">
+      <div className="animate-fade-up flex min-h-[620px] items-center justify-center rounded-cards bg-surface p-6 shadow-subtle">
         <EmptyState message="Pilih salah satu riwayat di sebelah kiri untuk melihat isinya." />
       </div>
     );
@@ -354,7 +549,7 @@ export default function AnalysisHistoryPage() {
     detailBody = <ChatDetail session={selected} onDelete={() => setConfirmDelete(true)} />;
   } else if (detail.error) {
     detailBody = (
-      <div className="flex min-h-[620px] items-center justify-center rounded-cards bg-surface p-6 shadow-subtle">
+      <div className="animate-fade-up flex min-h-[620px] items-center justify-center rounded-cards bg-surface p-6 shadow-subtle">
         <ErrorState error={detail.error} onRetry={detail.reload} />
       </div>
     );
@@ -377,7 +572,13 @@ export default function AnalysisHistoryPage() {
         title="Riwayat Analisis"
         description="Semua analisis AI dan percakapan Tanya AI yang pernah Anda jalankan."
         actions={
-          <Button as={Link} to={stock ? `/ai-analysis?ticker=${stock.ticker}` : '/ai-analysis'} variant="primary" icon={Plus}>
+          <Button
+            as={Link}
+            to={stock ? `/ai-analysis?ticker=${stock.ticker}` : '/ai-analysis'}
+            variant="primary"
+            icon={Plus}
+            className="transition-transform duration-150 active:scale-[0.98]"
+          >
             Analisis baru
           </Button>
         }
@@ -386,7 +587,9 @@ export default function AnalysisHistoryPage() {
       <ConfirmModal
         isOpen={confirmDelete}
         title="Hapus riwayat"
-        message={selected ? `Hapus riwayat ${sessionLabel(selected)} ${selected.stock?.ticker || ''} beserta seluruh isinya?` : ''}
+        message={
+          selected ? `Hapus riwayat ${sessionLabel(selected)} ${selected.stock?.ticker || ''} beserta seluruh isinya?` : ''
+        }
         confirmText="Hapus"
         isDanger
         loading={deleting}
@@ -394,24 +597,30 @@ export default function AnalysisHistoryPage() {
         onClose={() => !deleting && setConfirmDelete(false)}
       />
 
-      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center">
-        <Tabs
-          variant="segmented"
-          size="sm"
-          label="Jenis riwayat"
-          items={KINDS}
-          value={kind}
-          onChange={(value) => updateParams({ kind: value, session: null, id: null })}
-        />
+      <div className="mb-6 flex flex-wrap items-center gap-3">
+        <Tabs variant="segmented" size="sm" label="Jenis riwayat" items={KINDS} value={kind} onChange={handleKindChange} />
         <StockSelectDropdown
           stocks={stocks.data || []}
           value={stock ? stock.ticker : ''}
-          onChange={(val) => updateParams({ ticker: val, session: null, id: null })}
+          onChange={(val) => {
+            setListAnim('animate-fade-up');
+            updateParams({ ticker: val, session: null, id: null });
+          }}
           allowEmpty
           emptyLabel="Semua saham"
           disabled={!stocks.data}
-          className="sm:w-72"
+          className="w-full sm:w-72"
         />
+        {hasActiveFilter && (
+          <button
+            type="button"
+            onClick={resetFilters}
+            className="animate-pop-in inline-flex h-9 items-center gap-1.5 rounded-buttons border border-border bg-surface px-3 text-xs font-medium text-text-muted transition-all duration-150 hover:border-border-strong hover:bg-surface-2 hover:text-text active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-iris"
+          >
+            <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+            <span>Reset filter</span>
+          </button>
+        )}
       </div>
 
       {/* Full-Height Master-Detail Split View */}
@@ -421,7 +630,10 @@ export default function AnalysisHistoryPage() {
           <header className="sticky top-0 z-[1] flex items-center justify-between gap-3 border-b border-border bg-surface px-5 py-4">
             <h2 className="text-base font-medium text-text">Riwayat</h2>
             {sessions.data && (
-              <span className="num inline-flex h-5 items-center rounded-badges border border-border bg-bg px-2.5 text-xs text-text-muted">
+              <span
+                key={`count-${sessions.data.length}`}
+                className="animate-pop-in num inline-flex h-5 items-center rounded-badges border border-border bg-bg px-2.5 text-xs text-text-muted"
+              >
                 {number(sessions.data.length, 0)} sesi
               </span>
             )}
@@ -442,13 +654,19 @@ export default function AnalysisHistoryPage() {
           )}
 
           {sessions.data && sessions.data.length === 0 && (
-            <div className="flex flex-1 items-center justify-center p-4">
+            <div className="animate-fade-up flex flex-1 items-center justify-center p-4">
               <EmptyState
                 message="Belum ada riwayat yang cocok."
                 action={
-                  <Button as={Link} to="/ai-analysis" size="sm" variant="primary">
-                    Analisis baru
-                  </Button>
+                  hasActiveFilter ? (
+                    <Button size="sm" variant="secondary" icon={RotateCcw} onClick={resetFilters}>
+                      Reset filter
+                    </Button>
+                  ) : (
+                    <Button as={Link} to="/ai-analysis" size="sm" variant="primary">
+                      Analisis baru
+                    </Button>
+                  )
                 }
               />
             </div>
@@ -458,6 +676,9 @@ export default function AnalysisHistoryPage() {
             <SessionList
               sessions={sessions.data}
               selectedId={selectedId}
+              deletingId={deleting ? selected?.session_id : null}
+              listKey={`${kind}-${stock?.stock_id || 'all'}`}
+              listAnim={listAnim}
               onSelect={(id) => updateParams({ session: id, id: null })}
             />
           )}
