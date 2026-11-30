@@ -442,7 +442,7 @@ func (s *Service) SyncNews(ctx context.Context, stock *models.Stock) (int, error
 
 	err = s.db.Clauses(clause.OnConflict{
 		Columns:   []clause.Column{{Name: "stock_id"}, {Name: "source_url"}},
-		DoUpdates: clause.AssignmentColumns([]string{"title", "content", "source", "published_at", "updated_at"}),
+		DoUpdates: clause.AssignmentColumns([]string{"title", "content", "source", "image_url", "published_at", "updated_at"}),
 	}).Create(&items).Error
 	if err != nil {
 		return 0, fmt.Errorf("gagal menyimpan berita %s: %w", stock.Ticker, err)

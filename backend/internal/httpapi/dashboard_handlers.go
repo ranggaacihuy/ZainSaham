@@ -204,5 +204,31 @@ func (s *Server) movers() ([]mover, []mover, *models.Date, error) {
 		}
 	}
 
+	// Ambil sparkline khusus untuk gainers & losers yang terpilih
+	moverIDs := make([]uint, 0, len(gainers)+len(losers))
+	for _, item := range gainers {
+		moverIDs = append(moverIDs, item.Stock.StockID)
+	}
+	for _, item := range losers {
+		moverIDs = append(moverIDs, item.Stock.StockID)
+	}
+
+	if len(moverIDs) > 0 {
+		withSparkline, err := s.market.Summaries(moverIDs, market.SummaryOptions{Sparkline: sparklinePoints})
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		for i := range gainers {
+			if summary := withSparkline[gainers[i].Stock.StockID]; summary != nil {
+				gainers[i].Summary = summary
+			}
+		}
+		for i := range losers {
+			if summary := withSparkline[losers[i].Stock.StockID]; summary != nil {
+				losers[i].Summary = summary
+			}
+		}
+	}
+
 	return gainers, losers, lastDate, nil
 }

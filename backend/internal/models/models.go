@@ -101,6 +101,7 @@ type News struct {
 	Content     *string    `gorm:"type:text" json:"content"`
 	Source      *string    `gorm:"size:100" json:"source"`
 	SourceURL   string     `gorm:"column:source_url;size:500;not null;uniqueIndex:idx_news_stock_url,priority:2" json:"source_url"`
+	ImageURL    *string    `gorm:"column:image_url;size:1000" json:"image_url"`
 	PublishedAt *time.Time `json:"published_at"`
 	CreatedAt   time.Time  `json:"-"`
 	UpdatedAt   time.Time  `json:"-"`
