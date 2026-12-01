@@ -1,7 +1,7 @@
 import { Check, Circle, AlertCircle } from 'lucide-react';
 
 const WEAK_PASSWORD_PATTERNS = [
-  '12345678',
+  '123456',
   'password',
   'qwerty',
   'admin123',
@@ -23,7 +23,6 @@ export function validatePassword(password = '') {
   const hasSpace = /\s/.test(value);
   const hasRepeat = /(.)\1{3,}/.test(value);
   const hasWeakPattern = WEAK_PASSWORD_PATTERNS.some((p) => lower.includes(p));
-  const isUnique = value.length > 0 && !hasSpace && !hasRepeat && !hasWeakPattern;
 
   const rules = [
   {
@@ -63,7 +62,7 @@ export function validatePassword(password = '') {
     errorMessage = 'Kata sandi terlalu umum dan mudah ditebak.';
   }
 
-  const isValid = rules.every((r) => r.passed);
+  const isValid = errorMessage === '';
   const passedCount = rules.filter((r) => r.passed).length;
 
   let level = 0;

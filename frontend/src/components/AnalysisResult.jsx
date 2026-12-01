@@ -32,13 +32,11 @@ export default function AnalysisResult({ analysis, ticker, companyName }) {
     const header = [ticker, companyName, `Analisis ${typeLabel}`].filter(Boolean).join(' · ');
     const payload = header ? `${header}\n\n${reportText}` : reportText;
     try {
-      await navigator.clipboard?.writeText(payload);
+      await navigator.clipboard.writeText(payload);
       setCopied(true);
       clearTimeout(timerRef.current);
       timerRef.current = setTimeout(() => setCopied(false), 1800);
-    } catch {
-      // Abaikan jika izin clipboard dibatasi browser
-    }
+    } catch {}
   };
 
   const scrollToTop = () => {
@@ -47,12 +45,10 @@ export default function AnalysisResult({ analysis, ticker, companyName }) {
 
   return (
     <article ref={articleRef} key={reportKey} className="relative overflow-hidden rounded-cards">
-      {/* One-shot iris completion sweep */}
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] overflow-hidden" aria-hidden="true">
         <div className="animate-nav-sweep h-full w-full bg-iris/80" />
       </div>
 
-      {/* Header */}
       <header className="animate-fade-up flex flex-wrap items-start justify-between gap-3 border-b border-border px-5 py-4 sm:px-6">
         <div className="min-w-0 flex-1 space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
@@ -84,7 +80,6 @@ export default function AnalysisResult({ analysis, ticker, companyName }) {
           </p>
         </div>
 
-        {/* Copy report button */}
         <button
           type="button"
           onClick={handleCopy}
@@ -110,12 +105,10 @@ export default function AnalysisResult({ analysis, ticker, companyName }) {
         </button>
       </header>
 
-      {/* Report body */}
       <div className="animate-fade-up px-5 py-5 sm:px-6" style={{ animationDelay: '70ms' }}>
         <MarkdownText text={reportText} />
       </div>
 
-      {/* Footer disclaimer & back-to-top */}
       <footer
         className="animate-fade-up flex flex-wrap items-center justify-between gap-2 border-t border-border bg-bg/30 px-5 py-3 text-xs text-text-muted sm:px-6"
         style={{ animationDelay: '130ms' }}

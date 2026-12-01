@@ -67,8 +67,8 @@ func validateStrongPassword(password string) error {
 	if len(runes) < 8 {
 		return errors.New("Kata sandi minimal 8 karakter.")
 	}
-	if len(runes) > 72 {
-		return errors.New("Kata sandi maksimal 72 karakter.")
+	if len(password) > 72 {
+		return errors.New("Kata sandi terlalu panjang.")
 	}
 
 	var hasUpper, hasLower, hasDigit, hasSymbol bool

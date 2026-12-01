@@ -20,27 +20,12 @@ export function summarizePrices(prices) {
   };
 }
 
-function shiftDate(dateKey, { days = 0, months = 0, years = 0 }) {
-  const [y, m, d] = String(dateKey).slice(0, 10).split('-').map(Number);
-  const dt = new Date(Date.UTC(y - years, m - 1 - months, d - days));
-  return dt.toISOString().slice(0, 10);
-}
-
 function weekStart(dateKey) {
   const [y, m, d] = String(dateKey).slice(0, 10).split('-').map(Number);
   const dt = new Date(Date.UTC(y, m - 1, d));
   dt.setUTCDate(dt.getUTCDate() - ((dt.getUTCDay() + 6) % 7));
   return dt.toISOString().slice(0, 10);
 }
-
-export const TIMEFRAMES = [
-  { value: '1H', label: '1H', title: '1 hari', shift: { days: 0 } },
-  { value: '1Mg', label: '1Mg', title: '1 minggu', shift: { days: 7 }, minBars: 5 },
-  { value: '1B', label: '1B', title: '1 bulan', shift: { days: 30 } },
-  { value: '3B', label: '3B', title: '3 bulan', shift: { months: 3 } },
-  { value: '6B', label: '6B', title: '6 bulan', shift: { months: 6 } },
-  { value: '1T', label: '1T', title: '1 tahun', shift: { years: 1 } },
-];
 
 export const INTERVAL_GROUPS = [
   {
@@ -77,28 +62,6 @@ const ALL_INTERVALS = INTERVAL_GROUPS.flatMap((g) => g.items);
 
 export function getIntervalMeta(value) {
   return ALL_INTERVALS.find((item) => item.value === value) || ALL_INTERVALS.find((item) => item.value === '1d');
-}
-
-export function filterByTimeframe(items, timeframe, dateField = 'price_date') {
-  if (!Array.isArray(items) || items.length === 0) return [];
-  const option = TIMEFRAMES.find((t) => t.value === timeframe) || TIMEFRAMES[0];
-  const lastDate = String(items[items.length - 1][dateField]).slice(0, 10);
-
-  if (option.value === '1H') {
-    const sameDay = items.filter((item) => String(item[dateField]).slice(0, 10) === lastDate);
-    return sameDay.length > 0 ? sameDay : items.slice(-1);
-  }
-
-  const startDate = shiftDate(lastDate, option.shift);
-  const filtered = items.filter((item) => String(item[dateField]).slice(0, 10) >= startDate);
-  if (option.minBars && filtered.length < option.minBars) {
-    return items.slice(-option.minBars);
-  }
-  return filtered.length > 0 ? filtered : items.slice(-1);
-}
-
-export function aggregatePrices(prices, timeframe) {
-  return filterByTimeframe(prices, timeframe, 'price_date');
 }
 
 export function aggregateByInterval(prices, interval) {

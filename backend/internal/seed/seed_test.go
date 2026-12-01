@@ -61,7 +61,7 @@ func fakeMarket(t *testing.T) string {
 			_ = json.NewEncoder(w).Encode(chart(symbol, "Nama Yahoo "+symbol))
 		case strings.HasPrefix(r.URL.Path, "/ws/fundamentals-timeseries/"):
 			_, _ = w.Write([]byte(`{"timeseries":{"result":[]}}`))
-		case r.URL.Path == "/rss/search":
+		case r.URL.Path == "/news/search":
 			w.Header().Set("Content-Type", "application/rss+xml")
 			_, _ = w.Write([]byte(`<rss><channel></channel></rss>`))
 		default:

@@ -136,11 +136,36 @@ function computeReturnPct(prices) {
   return ((closes[closes.length - 1] - closes[0]) / closes[0]) * 100;
 }
 
-function computeMetrics(item) {
+function fundamentalsOfType(item, periodType) {
+  return (item.fundamentals || []).filter((f) => f.period_type === periodType);
+}
+
+function sharedPeriodType(items) {
+  const withData = items.filter((item) => (item.fundamentals || []).length > 0);
+  if (withData.length === 0) return null;
+  if (withData.every((item) => fundamentalsOfType(item, 'quarterly').length > 0)) return 'quarterly';
+  if (withData.every((item) => fundamentalsOfType(item, 'annual').length > 0)) return 'annual';
+  return null;
+}
+
+function annualEps(item) {
+  const quarters = fundamentalsOfType(item, 'quarterly').slice(0, 4);
+  const index = (period) => {
+    const [year, quarter] = period.split('-Q');
+    return Number(year) * 4 + Number(quarter);
+  };
+  const consecutive =
+    quarters.length === 4 &&
+    quarters.every((q, i) => q.eps !== null && (i === 0 || index(quarters[i - 1].period) - index(q.period) === 1));
+  if (consecutive) return quarters.reduce((sum, q) => sum + q.eps, 0);
+  return fundamentalsOfType(item, 'annual').find((f) => f.eps !== null)?.eps ?? null;
+}
+
+function computeMetrics(item, periodType) {
   const prices = item.prices || [];
   const summary = item.stock?.summary || null;
   const indicator = item.indicator || null;
-  const latestFund = item.fundamentals?.[0] || null;
+  const latestFund = (periodType ? fundamentalsOfType(item, periodType)[0] : item.fundamentals?.[0]) || null;
 
   const closes = prices.map((p) => p.close_price).filter((v) => v !== null && v > 0);
   const highs = prices.map((p) => p.high_price ?? p.close_price).filter((v) => v !== null);
@@ -188,10 +213,8 @@ function computeMetrics(item) {
       ? (latestFund.net_income / latestFund.revenue) * 100
       : null;
 
-  const estimatedPer =
-    lastClose !== null && latestFund?.eps !== null && latestFund.eps > 0
-      ? lastClose / latestFund.eps
-      : null;
+  const eps = annualEps(item);
+  const estimatedPer = lastClose !== null && eps > 0 ? lastClose / eps : null;
 
   const vsSma20 =
     lastClose !== null && indicator?.sma_20 ? ((lastClose - indicator.sma_20) / indicator.sma_20) * 100 : null;
@@ -336,7 +359,7 @@ export default function ComparePage() {
       })
       .catch((err) => {
         if (!cancelled) {
-          setError(err?.response?.data?.message || 'Gagal memuat data perbandingan saham.');
+          setError(err?.message || 'Gagal memuat data perbandingan saham.');
           setCompared([]);
         }
       })
@@ -432,6 +455,8 @@ export default function ComparePage() {
     setSlots(['', '', '']);
   };
 
+  const periodType = useMemo(() => sharedPeriodType(compared), [compared]);
+
   const enriched = useMemo(
     () =>
       compared.map((item, idx) => {
@@ -441,12 +466,12 @@ export default function ComparePage() {
         return {
           ...item,
           color: SERIES_COLORS[idx % SERIES_COLORS.length],
-          metrics: computeMetrics(item),
+          metrics: computeMetrics(item, periodType),
           chartPrices: activePrices,
           chartReturnPct: computeReturnPct(activePrices),
         };
       }),
-    [compared, isIntraday, intradayMap, interval],
+    [compared, isIntraday, intradayMap, interval, periodType],
   );
 
   const chartSeries = useMemo(
@@ -688,13 +713,13 @@ export default function ComparePage() {
           {
             label: 'Pendapatan (Revenue)',
             values: enriched.map((e) => e.metrics.latestFund?.revenue ?? null),
-            bestMode: 'max',
+            bestMode: periodType ? 'max' : null,
             render: (v, e) => formatCompactMoney(v, e.stock.currency),
           },
           {
             label: 'Laba Bersih (Net Income)',
             values: enriched.map((e) => e.metrics.latestFund?.net_income ?? null),
-            bestMode: 'max',
+            bestMode: periodType ? 'max' : null,
             render: (v, e) => formatCompactMoney(v, e.stock.currency),
           },
           {
@@ -706,7 +731,7 @@ export default function ComparePage() {
           {
             label: 'EPS',
             values: enriched.map((e) => e.metrics.latestFund?.eps ?? null),
-            bestMode: 'max',
+            bestMode: periodType ? 'max' : null,
             render: (v, e) => formatCurrency(v, e.stock.currency),
           },
           {
@@ -755,7 +780,7 @@ export default function ComparePage() {
         ],
       },
     ];
-  }, [enriched, effectiveRange]);
+  }, [enriched, effectiveRange, periodType]);
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">

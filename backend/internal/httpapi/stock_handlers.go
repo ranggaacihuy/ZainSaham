@@ -52,7 +52,7 @@ func (s *Server) listStocks(c *gin.Context) {
 
 	if q := strings.ToLower(strings.TrimSpace(c.Query("q"))); q != "" {
 		pattern := escapeLike(q)
-		query = query.Where(`LOWER(ticker) LIKE ? ESCAPE '\' OR LOWER(company_name) LIKE ? ESCAPE '\'`, pattern+"%", "%"+pattern+"%")
+		query = query.Where(`LOWER(ticker) LIKE ? ESCAPE '!' OR LOWER(company_name) LIKE ? ESCAPE '!'`, pattern+"%", "%"+pattern+"%")
 	}
 
 	if sector := strings.TrimSpace(c.Query("sector")); sector != "" {
@@ -152,20 +152,6 @@ func (s *Server) stockPrices(c *gin.Context) {
 		return
 	}
 
-	if c.Query("interval") == "1h" {
-		stock, found := s.findStock(c, id)
-		if !found {
-			return
-		}
-		candles, err := s.market.Hourly(c.Request.Context(), stock)
-		if err != nil {
-			fail(c, http.StatusBadGateway, "Gagal mengambil data harga per jam.")
-			return
-		}
-		ok(c, candles)
-		return
-	}
-
 	cutoff, valid := s.rangeCutoff(c, id)
 	if !valid {
 		return
@@ -259,7 +245,7 @@ func (s *Server) stockNews(c *gin.Context) {
 	}
 
 	rows := []models.News{}
-	if err := s.db.Where("stock_id = ?", id).Order("published_at desc").Find(&rows).Error; err != nil {
+	if err := s.db.Where("stock_id = ? AND image_url IS NOT NULL", id).Order("published_at desc").Limit(50).Find(&rows).Error; err != nil {
 		serverError(c, err)
 		return
 	}
@@ -270,7 +256,7 @@ func (s *Server) stockNews(c *gin.Context) {
 func (s *Server) newsFeed(c *gin.Context) {
 	limit := min(maxNewsSize, max(1, queryInt(c, "limit", defaultNewsSize)))
 
-	query := s.db.Preload("Stock").Order("published_at desc").Limit(limit)
+	query := s.db.Preload("Stock").Where("image_url IS NOT NULL").Order("published_at desc").Limit(limit)
 
 	if raw := strings.TrimSpace(c.Query("stock_ids")); raw != "" {
 		var ids []uint
@@ -356,7 +342,7 @@ func queryInt(c *gin.Context, key string, fallback int) int {
 }
 
 func escapeLike(value string) string {
-	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(value)
+	return strings.NewReplacer(`!`, `!!`, `%`, `!%`, `_`, `!_`).Replace(value)
 }
 
 const maxCompareStocks = 3
@@ -410,7 +396,7 @@ func (s *Server) compareStocks(c *gin.Context) {
 	}
 
 	stocks := []models.Stock{}
-	if err := s.db.Where("UPPER(ticker) IN ?", tickers).Find(&stocks).Error; err != nil {
+	if err := s.db.Where("ticker IN ?", tickers).Find(&stocks).Error; err != nil {
 		serverError(c, err)
 		return
 	}
@@ -476,7 +462,7 @@ func (s *Server) compareStocks(c *gin.Context) {
 		}
 
 		fundamentals := []models.StockFundamental{}
-		if err := s.db.Where("stock_id = ?", item.StockID).Order("period desc").Limit(4).Find(&fundamentals).Error; err != nil {
+		if err := s.db.Where("stock_id = ?", item.StockID).Order("period desc").Find(&fundamentals).Error; err != nil {
 			serverError(c, err)
 			return
 		}

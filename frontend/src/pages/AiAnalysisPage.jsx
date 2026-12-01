@@ -205,12 +205,10 @@ function AnalysisLoadingState({ ticker, analysisType }) {
           </span>
         </div>
 
-        {/* Indeterminate scan progress bar */}
         <div className="relative mt-3 h-1 w-full overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
           <div className="animate-scan-bar h-full w-1/3 rounded-full bg-iris/80" />
         </div>
 
-        {/* Progressive research steps */}
         <ul className="mt-4 space-y-2">
           {steps.map((label, idx) => {
             const done = idx < stepIndex;
@@ -259,7 +257,6 @@ function ResearchBlueprint({ stock, stocks, missingTicker, ticker, analysisType,
     <div className="relative flex min-h-[540px] flex-col justify-between overflow-hidden rounded-cards bg-surface p-6 shadow-subtle sm:p-8">
       <div className="bg-dot-grid pointer-events-none absolute inset-0 opacity-60" aria-hidden="true" />
 
-      {/* Top status bar */}
       <div className="relative z-[1] flex flex-wrap items-center justify-between gap-2 border-b border-border pb-4">
         <div className="flex items-center gap-2 text-xs text-text-muted">
           <Terminal className="h-3.5 w-3.5 text-iris" strokeWidth={1.75} aria-hidden="true" />
@@ -281,7 +278,6 @@ function ResearchBlueprint({ stock, stocks, missingTicker, ticker, analysisType,
         </span>
       </div>
 
-      {/* Center hero */}
       <div
         key={stock ? stock.ticker : missingTicker ? `missing-${ticker}` : 'empty'}
         className="animate-fade-up relative z-[1] mx-auto my-10 flex max-w-lg flex-col items-center text-center"
@@ -353,7 +349,6 @@ function ResearchBlueprint({ stock, stocks, missingTicker, ticker, analysisType,
         )}
       </div>
 
-      {/* Bottom 3 Preview Feature Cards (synced with active analysisType) */}
       <div className="relative z-[1] grid grid-cols-1 gap-3 border-t border-border pt-5 sm:grid-cols-3">
         {PREVIEW_CARDS.map((card) => {
           const Icon = card.icon;
@@ -410,6 +405,8 @@ export default function AiAnalysisPage() {
 
   const [analysisType, setAnalysisType] = useState('combined');
   const [run, setRun] = useState({ status: 'idle', result: null, error: null, ticker: null });
+  const runIdRef = useRef(0);
+  const chatKeyOf = (stockId) => `${user.user_id}:${stockId}`;
   const [chatKey, setChatKey] = useState(0);
   const [stockFlash, setStockFlash] = useState(false);
 
@@ -446,24 +443,29 @@ export default function AiAnalysisPage() {
 
   const selectStock = (nextTicker, options = {}) => {
     const next = stocks.data?.find((s) => s.ticker === nextTicker);
-    const remembered = next ? chatSessionsByStock.get(next.stock_id) : null;
+    const remembered = next ? chatSessionsByStock.get(chatKeyOf(next.stock_id)) : null;
     updateParams({ ticker: nextTicker, session: mode === 'chat' ? remembered : null });
-    if (run.ticker !== nextTicker) setRun({ status: 'idle', result: null, error: null, ticker: null });
+    if (run.ticker !== nextTicker) {
+      runIdRef.current += 1;
+      setRun({ status: 'idle', result: null, error: null, ticker: null });
+    }
     if (options.fromChip) triggerStockFlash();
   };
 
   const setMode = (value) => {
-    const remembered = stock ? chatSessionsByStock.get(stock.stock_id) : null;
+    const remembered = stock ? chatSessionsByStock.get(chatKeyOf(stock.stock_id)) : null;
     updateParams({ mode: value === 'chat' ? 'chat' : null, session: value === 'chat' ? remembered : null });
   };
 
   const runAnalysis = async () => {
     if (!stock) return;
+    const id = ++runIdRef.current;
     setRun({ status: 'running', result: null, error: null, ticker: stock.ticker });
     try {
       const { analysis } = await analyze({ userId: user.user_id, stockId: stock.stock_id, analysisType });
-      setRun({ status: 'done', result: analysis, error: null, ticker: stock.ticker });
+      if (id === runIdRef.current) setRun({ status: 'done', result: analysis, error: null, ticker: stock.ticker });
     } catch (error) {
+      if (id !== runIdRef.current) return;
       setRun({ status: 'error', result: null, error, ticker: stock.ticker });
       if (error.status === 422) addToast(error.message, 'error');
     }
@@ -471,13 +473,13 @@ export default function AiAnalysisPage() {
 
   const onSessionChange = (id) => {
     if (!stock) return;
-    if (id) chatSessionsByStock.set(stock.stock_id, id);
-    else chatSessionsByStock.delete(stock.stock_id);
+    if (id) chatSessionsByStock.set(chatKeyOf(stock.stock_id), id);
+    else chatSessionsByStock.delete(chatKeyOf(stock.stock_id));
     updateParams({ session: id });
   };
 
   const newConversation = () => {
-    if (stock) chatSessionsByStock.delete(stock.stock_id);
+    if (stock) chatSessionsByStock.delete(chatKeyOf(stock.stock_id));
     updateParams({ session: null });
     setChatKey((k) => k + 1);
   };

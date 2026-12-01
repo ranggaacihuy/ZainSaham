@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -15,7 +16,7 @@ type profileRequest struct {
 	Name                 string `json:"name" binding:"required,max=100"`
 	Email                string `json:"email" binding:"required,email,max=150"`
 	CurrentPassword      string `json:"current_password"`
-	Password             string `json:"password" binding:"omitempty,min=8"`
+	Password             string `json:"password" binding:"omitempty,min=8,max=72,strong_password"`
 	PasswordConfirmation string `json:"password_confirmation" binding:"eqfield=Password"`
 }
 
@@ -46,21 +47,6 @@ func (s *Server) updateProfile(c *gin.Context) {
 		}
 	}
 
-	if changingEmail {
-		var count int64
-		if err := s.db.Unscoped().Model(&models.User{}).
-			Where("email = ? AND user_id <> ?", email, user.UserID).
-			Count(&count).Error; err != nil {
-			serverError(c, err)
-			return
-		}
-
-		if count > 0 {
-			validationError(c, "email", "Email sudah terdaftar.")
-			return
-		}
-	}
-
 	updates := map[string]any{"name": req.Name, "email": email}
 
 	if changingPassword {
@@ -72,9 +58,19 @@ func (s *Server) updateProfile(c *gin.Context) {
 		updates["password_hash"] = hash
 	}
 
-	if err := s.db.Model(user).Updates(updates).Error; err != nil {
+	if err := s.db.Model(user).Updates(updates).Error; errors.Is(err, gorm.ErrDuplicatedKey) {
+		validationError(c, "email", "Email sudah terdaftar.")
+		return
+	} else if err != nil {
 		serverError(c, err)
 		return
+	}
+
+	if changingPassword {
+		if err := auth.RevokeOthers(s.db, user.UserID, currentToken(c).ID); err != nil {
+			serverError(c, err)
+			return
+		}
 	}
 
 	var fresh models.User

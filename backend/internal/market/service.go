@@ -62,11 +62,6 @@ type cachedQuote struct {
 	expires time.Time
 }
 
-type cachedHourly struct {
-	candles []IntradayCandle
-	expires time.Time
-}
-
 type SyncOptions struct {
 	Tickers      []string
 	Range        string
@@ -84,7 +79,6 @@ type Service struct {
 	now           func() time.Time
 	mu            sync.Mutex
 	quotes        map[uint]cachedQuote
-	hourly        map[uint]cachedHourly
 	intradayCache map[string]cachedIntraday
 	group         singleflight.Group
 	intradayGroup singleflight.Group
@@ -99,7 +93,6 @@ func NewService(db *gorm.DB, yahoo config.Yahoo, news config.News) *Service {
 		delay:         yahoo.Delay,
 		now:           time.Now,
 		quotes:        map[uint]cachedQuote{},
-		hourly:        map[uint]cachedHourly{},
 		intradayCache: map[string]cachedIntraday{},
 	}
 }
@@ -225,6 +218,7 @@ func (s *Service) Quote(ctx context.Context, stock *models.Stock) (*Quote, error
 	}
 
 	value, err, _ := s.group.Do(fmt.Sprint(stock.StockID), func() (any, error) {
+		ctx := context.WithoutCancel(ctx)
 		chart, err := s.yahoo.FetchDaily(ctx, stock.MarketCode(), "5d")
 		if err != nil {
 			return nil, err
@@ -249,37 +243,6 @@ func (s *Service) Quote(ctx context.Context, stock *models.Stock) (*Quote, error
 	return value.(*Quote), nil
 }
 
-func (s *Service) Hourly(ctx context.Context, stock *models.Stock) ([]IntradayCandle, error) {
-	s.mu.Lock()
-	cached, ok := s.hourly[stock.StockID]
-	s.mu.Unlock()
-
-	if ok && s.now().Before(cached.expires) {
-		return cached.candles, nil
-	}
-
-	value, err, _ := s.group.Do(fmt.Sprintf("hourly:%d", stock.StockID), func() (any, error) {
-		candles, err := s.yahoo.FetchHourly(ctx, stock.MarketCode(), "1mo")
-		if err != nil {
-			return nil, err
-		}
-
-		s.mu.Lock()
-		if s.hourly == nil {
-			s.hourly = map[uint]cachedHourly{}
-		}
-		s.hourly[stock.StockID] = cachedHourly{candles: candles, expires: s.now().Add(2 * time.Minute)}
-		s.mu.Unlock()
-
-		return candles, nil
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	return value.([]IntradayCandle), nil
-}
-
 func (s *Service) Intraday(ctx context.Context, stock *models.Stock, interval string) (*IntradayResponse, error) {
 	spec, ok := LookupIntradaySpec(interval)
 	if !ok {
@@ -298,6 +261,7 @@ func (s *Service) Intraday(ctx context.Context, stock *models.Stock, interval st
 	}
 
 	value, err, _ := s.intradayGroup.Do(key, func() (any, error) {
+		ctx := context.WithoutCancel(ctx)
 		chart, err := s.yahoo.FetchIntraday(ctx, stock.MarketCode(), spec)
 		if err != nil {
 			return nil, err
@@ -431,14 +395,39 @@ func (s *Service) SyncFundamentals(ctx context.Context, stock *models.Stock) (in
 }
 
 func (s *Service) SyncNews(ctx context.Context, stock *models.Stock) (int, error) {
-	items, err := s.news.Fetch(ctx, stock.Ticker)
+	items, err := s.news.Fetch(ctx, stock.Ticker, stock.CompanyName)
 	if err != nil || len(items) == 0 {
 		return 0, err
 	}
 
+	links := make([]string, len(items))
 	for i := range items {
 		items[i].StockID = stock.StockID
+		links[i] = items[i].SourceURL
 	}
+
+	var stored []models.News
+	if err := s.db.Select("source_url", "image_url").Where("stock_id = ? AND source_url IN ?", stock.StockID, links).Find(&stored).Error; err != nil {
+		return 0, fmt.Errorf("gagal membaca berita %s: %w", stock.Ticker, err)
+	}
+	checked := make(map[string]*string, len(stored))
+	for _, row := range stored {
+		checked[row.SourceURL] = row.ImageURL
+	}
+
+	var wg sync.WaitGroup
+	for i := range items {
+		item := &items[i]
+		if item.ImageURL != nil {
+			continue
+		}
+		if image, ok := checked[item.SourceURL]; ok {
+			item.ImageURL = image
+			continue
+		}
+		wg.Go(func() { item.ImageURL = s.news.ArticleImage(ctx, item.SourceURL) })
+	}
+	wg.Wait()
 
 	err = s.db.Clauses(clause.OnConflict{
 		Columns:   []clause.Column{{Name: "stock_id"}, {Name: "source_url"}},

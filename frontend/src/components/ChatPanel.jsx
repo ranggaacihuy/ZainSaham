@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowUpRight, Check, Copy, RefreshCw, Send, Sparkles } from 'lucide-react';
+import { ArrowDown, ArrowUpRight, RefreshCw, Send, Sparkles } from 'lucide-react';
 import { Button, Textarea } from './ui';
+import CopyReplyButton from './CopyReplyButton';
 import MarkdownText from './MarkdownText';
 import StockLogo from './StockLogo';
 import { chat, chatMessages } from '../api/ai';
@@ -29,49 +30,6 @@ function getStarterPrompts(ticker) {
     `Ringkas kekuatan fundamental serta valuasi ${ticker} terbaru.`,
     `Apa sentimen berita dan risiko utama yang perlu diperhatikan untuk ${ticker}?`,
   ];
-}
-
-function CopyReplyButton({ text }) {
-  const [copied, setCopied] = useState(false);
-  const timerRef = useRef(null);
-
-  useEffect(() => () => clearTimeout(timerRef.current), []);
-
-  const handleCopy = async () => {
-    try {
-      await navigator.clipboard?.writeText(text);
-      setCopied(true);
-      clearTimeout(timerRef.current);
-      timerRef.current = setTimeout(() => setCopied(false), 1800);
-    } catch {
-      // Abaikan jika izin clipboard dibatasi browser
-    }
-  };
-
-  return (
-    <button
-      type="button"
-      onClick={handleCopy}
-      className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium transition-all duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-iris ${
-        copied
-          ? 'bg-iris/10 text-iris'
-          : 'text-text-muted opacity-70 hover:bg-surface-2 hover:text-text hover:opacity-100'
-      }`}
-      aria-label={copied ? 'Jawaban disalin' : 'Salin jawaban AI'}
-    >
-      {copied ? (
-        <>
-          <Check className="animate-pop-in h-3 w-3" strokeWidth={2.25} aria-hidden="true" />
-          <span>Disalin</span>
-        </>
-      ) : (
-        <>
-          <Copy className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
-          <span>Salin</span>
-        </>
-      )}
-    </button>
-  );
 }
 
 function ChatHistorySkeleton() {
@@ -176,7 +134,6 @@ export default function ChatPanel({ stock, userId, initialSessionId, onSessionCh
         toBubble(res.assistant_message, true),
       ]);
     } catch (error) {
-      if (error.data?.session_id) updateSession(Number(error.data.session_id));
       if (error.status === 403) updateSession(null);
       const message = fieldError(error, 'message') || error.message;
       setMessages((prev) => prev.map((m) => (m.key === key ? { ...m, status: 'error', error: message } : m)));
@@ -212,7 +169,6 @@ export default function ChatPanel({ stock, userId, initialSessionId, onSessionCh
 
   return (
     <div className="relative flex h-[min(640px,calc(100vh-200px))] min-h-[540px] flex-col overflow-hidden rounded-cards bg-surface shadow-subtle">
-      {/* Header */}
       <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
         <div className="flex min-w-0 items-center gap-3">
           <StockLogo ticker={stock.ticker} size="md" />
@@ -230,7 +186,6 @@ export default function ChatPanel({ stock, userId, initialSessionId, onSessionCh
           </div>
         </div>
 
-        {/* Live AI status pill */}
         <span
           className={`num hidden items-center gap-1.5 rounded-badges border px-2.5 py-0.5 text-[11px] transition-colors duration-200 sm:inline-flex ${
             sending
@@ -246,7 +201,6 @@ export default function ChatPanel({ stock, userId, initialSessionId, onSessionCh
         </span>
       </div>
 
-      {/* Message list container */}
       <div className="relative min-h-0 flex-1">
         <div
           ref={listRef}
@@ -359,7 +313,6 @@ export default function ChatPanel({ stock, userId, initialSessionId, onSessionCh
           )}
         </div>
 
-        {/* Floating scroll-to-bottom button */}
         {showScrollBtn && (
           <button
             type="button"
@@ -373,7 +326,6 @@ export default function ChatPanel({ stock, userId, initialSessionId, onSessionCh
         )}
       </div>
 
-      {/* Input form */}
       <form onSubmit={onSubmit} className="border-t border-border bg-surface p-3.5">
         <label htmlFor="chat-input" className="sr-only">
           Pesan untuk AI

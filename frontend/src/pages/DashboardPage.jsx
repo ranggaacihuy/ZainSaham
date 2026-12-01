@@ -7,7 +7,6 @@ import {
   ArrowUpRight,
   BarChart2,
   Bookmark,
-  Newspaper,
   TrendingDown,
   TrendingUp,
 } from 'lucide-react';
@@ -26,6 +25,7 @@ import {
 import Sparkline from '../components/Sparkline';
 import StockLogo from '../components/StockLogo';
 import NewsModal from '../components/NewsModal';
+import NewsThumbnail from '../components/NewsThumbnail';
 import useAsync from '../hooks/useAsync';
 import { getDashboard } from '../api/dashboard';
 import { analysisTypeLabel } from '../api/ai';
@@ -222,7 +222,6 @@ function IndexCard({ dashboard }) {
       style={{ animationDelay: '50ms' }}
       className="animate-fade-up group relative col-span-full mb-5 grid min-h-52 w-full grid-cols-1 items-center gap-6 overflow-hidden rounded-cards bg-surface p-6 shadow-subtle transition-all duration-200 hover:bg-surface-2/40 sm:p-7 lg:grid-cols-[minmax(280px,1.15fr)_minmax(260px,1.55fr)_minmax(210px,0.9fr)] lg:gap-8 lg:px-8"
     >
-      {/* Left Zone: Identity + Compact Real Metrics */}
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex h-5 items-center rounded-badges border border-iris/25 bg-iris/10 px-2.5 text-[11px] font-semibold uppercase tracking-wider text-iris">
@@ -274,7 +273,6 @@ function IndexCard({ dashboard }) {
         )}
       </div>
 
-      {/* Center Zone: Clean Area Sparkline */}
       <div className="flex w-full items-center justify-center py-1 transition-transform duration-300 group-hover:scale-[1.01]">
         <Sparkline
           values={summary?.sparkline || []}
@@ -286,7 +284,6 @@ function IndexCard({ dashboard }) {
         />
       </div>
 
-      {/* Right Zone: Main Index Figure & Pill */}
       <div className="flex flex-col items-start lg:items-end lg:text-right">
         <p className="num text-heading-lg font-semibold tracking-tight text-text sm:text-display-sm">
           {number(animatedClose, 2)}
@@ -387,7 +384,6 @@ function WatchlistCard({ dashboard }) {
 
   return (
     <div>
-      {/* Table column header matching dashboard reference */}
       <div className="grid grid-cols-[minmax(0,1.4fr)_auto_auto] items-center gap-3 border-b border-border bg-bg/50 px-5 py-2.5 text-[11px] font-medium text-text-muted sm:grid-cols-[minmax(0,1.5fr)_minmax(76px,auto)_minmax(84px,auto)_84px] sm:px-6">
         <span>Saham</span>
         <span className="text-right">Harga</span>
@@ -449,41 +445,6 @@ function WatchlistCard({ dashboard }) {
   );
 }
 
-function NewsThumbnail({ item }) {
-  const [imgFailed, setImgFailed] = useState(false);
-  const src = item.image_url || item.thumbnail || item.image;
-
-  if (src && !imgFailed) {
-    return (
-      <div className="h-16 w-24 shrink-0 overflow-hidden rounded-lg border border-border bg-bg sm:h-[68px] sm:w-28">
-        <img
-          src={src}
-          alt=""
-          loading="lazy"
-          onError={() => setImgFailed(true)}
-          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-        />
-      </div>
-    );
-  }
-
-  return (
-    <div
-      className="flex h-16 w-20 shrink-0 flex-col items-center justify-center gap-1 rounded-lg border border-border bg-bg/90 text-text-muted transition-colors duration-150 group-hover:border-border-strong sm:h-[68px] sm:w-24"
-      aria-hidden="true"
-    >
-      {item.ticker ? (
-        <>
-          <StockLogo ticker={item.ticker} size="sm" />
-          <span className="num text-[10px] font-semibold tracking-tight text-text-muted">{item.ticker}</span>
-        </>
-      ) : (
-        <Newspaper className="h-5 w-5 text-text-muted/70" strokeWidth={1.6} />
-      )}
-    </div>
-  );
-}
-
 function NewsCard({ dashboard }) {
   const [selected, setSelected] = useState(null);
 
@@ -505,60 +466,57 @@ function NewsCard({ dashboard }) {
   } else {
     body = (
       <ul className="divide-y divide-border">
-        {dashboard.data.news.slice(0, 5).map((item) => {
-          const badgeLabel = item.category || item.stock?.sector;
-          return (
-            <li key={item.news_id}>
-              <button
-                type="button"
-                onClick={() => setSelected(item)}
-                className="group flex w-full items-start justify-between gap-3.5 px-5 py-3.5 text-left transition-colors duration-150 hover:bg-surface-2/70 active:bg-surface-2 sm:px-6"
-              >
-                <NewsThumbnail item={item} />
+        {dashboard.data.news.slice(0, 5).map((item) => (
+          <li key={item.news_id}>
+            <button
+              type="button"
+              onClick={() => setSelected(item)}
+              className="group flex w-full items-start justify-between gap-3.5 px-5 py-3.5 text-left transition-colors duration-150 hover:bg-surface-2/70 active:bg-surface-2 sm:px-6"
+            >
+              <NewsThumbnail imageUrl={item.image_url} ticker={item.ticker} />
 
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-start justify-between gap-2.5">
-                    <p className="line-clamp-2 text-sm font-medium leading-snug text-text transition-colors duration-150 group-hover:text-iris">
-                      {item.title}
-                    </p>
-                    {badgeLabel && (
-                      <span className="mt-0.5 shrink-0 rounded-badges border border-iris/25 bg-iris/10 px-2 py-0.5 text-[10px] font-medium text-iris">
-                        {badgeLabel}
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-text-muted">
-                    {item.ticker && (
-                      <span className="num inline-flex items-center gap-1 font-semibold text-text">
-                        <StockLogo ticker={item.ticker} size="sm" />
-                        {item.ticker}
-                      </span>
-                    )}
-                    {item.source && (
-                      <>
-                        {item.ticker && <span aria-hidden="true">·</span>}
-                        <span className="truncate">{item.source}</span>
-                      </>
-                    )}
-                    {item.published_at && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span className="num">{dateTime(item.published_at)}</span>
-                      </>
-                    )}
-                  </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-start justify-between gap-2.5">
+                  <p className="line-clamp-2 text-sm font-medium leading-snug text-text transition-colors duration-150 group-hover:text-iris">
+                    {item.title}
+                  </p>
+                  {item.stock?.sector && (
+                    <span className="mt-0.5 shrink-0 rounded-badges border border-iris/25 bg-iris/10 px-2 py-0.5 text-[10px] font-medium text-iris">
+                      {item.stock.sector}
+                    </span>
+                  )}
                 </div>
 
-                <ArrowUpRight
-                  className="mt-0.5 h-4 w-4 shrink-0 text-text-muted opacity-0 transition-all duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-text group-hover:opacity-100"
-                  strokeWidth={1.75}
-                  aria-hidden="true"
-                />
-              </button>
-            </li>
-          );
-        })}
+                <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-text-muted">
+                  {item.ticker && (
+                    <span className="num inline-flex items-center gap-1 font-semibold text-text">
+                      <StockLogo ticker={item.ticker} size="sm" />
+                      {item.ticker}
+                    </span>
+                  )}
+                  {item.source && (
+                    <>
+                      {item.ticker && <span aria-hidden="true">·</span>}
+                      <span className="truncate">{item.source}</span>
+                    </>
+                  )}
+                  {item.published_at && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="num">{dateTime(item.published_at)}</span>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              <ArrowUpRight
+                className="mt-0.5 h-4 w-4 shrink-0 text-text-muted opacity-0 transition-all duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-text group-hover:opacity-100"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+            </button>
+          </li>
+        ))}
       </ul>
     );
   }
@@ -842,13 +800,10 @@ export default function DashboardPage() {
         description={data?.lastPriceDate ? `Data harga terakhir ${date(data.lastPriceDate)}` : 'Ringkasan watchlist Anda'}
       />
 
-      {/* Row 0: Live Running Market Ticker */}
       <MarketTicker dashboard={dashboard} />
 
-      {/* Row 1: Full-Width IHSG Hero Card */}
       <IndexCard dashboard={dashboard} />
 
-      {/* Row 2: 4 Equal-Width KPI Metric Cards */}
       <div className="grid w-full grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Saham di watchlist" icon={Bookmark} delay={100} loading={dashboard.loading}>
           {stats?.count ?? '–'}
@@ -895,7 +850,6 @@ export default function DashboardPage() {
         </StatCard>
       </div>
 
-      {/* Row 3: Watchlist & Berita Terkini */}
       <div
         style={{ animationDelay: '260ms' }}
         className="animate-fade-up mt-6 grid w-full grid-cols-1 gap-6 lg:grid-cols-2"
@@ -920,12 +874,10 @@ export default function DashboardPage() {
         <NewsCard dashboard={dashboard} />
       </div>
 
-      {/* Row 4: Full-Width Top Gainers & Losers (2-column numbered with sparklines) */}
       <div style={{ animationDelay: '300ms' }} className="animate-fade-up mt-6">
         <MoversCard dashboard={dashboard} />
       </div>
 
-      {/* Row 5: Full-Width Latest AI Analyses */}
       <div style={{ animationDelay: '340ms' }} className="animate-fade-up mt-6">
         <LatestAnalysisCard dashboard={dashboard} />
       </div>

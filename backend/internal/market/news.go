@@ -2,7 +2,6 @@ package market
 
 import (
 	"context"
-	"encoding/json"
 	"encoding/xml"
 	"fmt"
 	"html"
@@ -11,8 +10,8 @@ import (
 	"net/url"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/ranggaacihuy/zainsaham/backend/internal/config"
@@ -20,15 +19,10 @@ import (
 )
 
 var (
-	htmlTag    = regexp.MustCompile(`<[^>]*>`)
-	whitespace = regexp.MustCompile(`\s+`)
-	imgSrcRe   = regexp.MustCompile(`(?is)<img[^>]+src=["']([^"']+)["']`)
-	attrIDRe   = regexp.MustCompile(`data-n-a-id="([^"]+)"`)
-	attrTSRe   = regexp.MustCompile(`data-n-a-ts="([^"]+)"`)
-	attrSGRe   = regexp.MustCompile(`data-n-a-sg="([^"]+)"`)
-	metaTagRe  = regexp.MustCompile(`(?is)<meta\b[^>]*>`)
-	metaPropRe = regexp.MustCompile(`(?is)\b(?:property|name)\s*=\s*["']([^"']+)["']`)
-	metaContRe = regexp.MustCompile(`(?is)\bcontent\s*=\s*["']([^"']+)["']`)
+	htmlTag      = regexp.MustCompile(`<[^>]*>`)
+	imageMeta    = regexp.MustCompile(`(?i)<meta[^>]+(?:property|name)=["'](?:og:image|twitter:image)["'][^>]*>`)
+	contentAttr  = regexp.MustCompile(`(?i)content=["']([^"']+)["']`)
+	companyNoise = regexp.MustCompile(`(?i)^PT\.?\s+|\s*\(persero\)|\s+tbk\.?$`)
 )
 
 type NewsFeed struct {
@@ -45,127 +39,129 @@ func NewNewsFeed(cfg config.News) *NewsFeed {
 	}
 }
 
-func (n *NewsFeed) Fetch(ctx context.Context, ticker string) ([]models.News, error) {
+func (n *NewsFeed) Fetch(ctx context.Context, ticker, company string) ([]models.News, error) {
 	ticker = strings.ToUpper(strings.TrimSpace(ticker))
-	endpoint := n.baseURL + "/rss/search?" + url.Values{
-		"q":    {fmt.Sprintf(`"%s" saham`, ticker)},
-		"hl":   {"id"},
-		"gl":   {"ID"},
-		"ceid": {"ID:id"},
-	}.Encode()
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	raw, err := n.search(ctx, fmt.Sprintf(`"%s" saham`, ticker))
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("berita %s gagal diambil: %w", ticker, err)
+	}
+
+	items, err := parseNews(ticker, n.limit, raw)
+	company = strings.TrimSpace(companyNoise.ReplaceAllString(company, ""))
+	if err != nil || len(items) >= n.limit/2 || company == "" {
+		return items, err
+	}
+
+	more, err := n.search(ctx, fmt.Sprintf(`"%s" saham "%s"`, ticker, company))
+	if err != nil {
+		return items, nil
+	}
+	if merged, err := parseNews(ticker, n.limit, raw, more); err == nil {
+		items = merged
+	}
+
+	return items, nil
+}
+
+func (n *NewsFeed) ArticleImage(ctx context.Context, pageURL string) *string {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+
+	raw, page, err := n.get(ctx, pageURL, 256<<10)
+	if err != nil {
+		return nil
+	}
+
+	match := contentAttr.FindSubmatch(imageMeta.Find(raw))
+	if match == nil {
+		return nil
+	}
+
+	return imageURL(page, string(match[1]))
+}
+
+func (n *NewsFeed) search(ctx context.Context, query string) ([]byte, error) {
+	raw, _, err := n.get(ctx, n.baseURL+"/news/search?"+url.Values{
+		"q":       {query},
+		"format":  {"rss"},
+		"setlang": {"id"},
+		"cc":      {"ID"},
+		"count":   {strconv.Itoa(n.limit)},
+	}.Encode(), 10<<20)
+
+	return raw, err
+}
+
+func (n *NewsFeed) get(ctx context.Context, target string, limit int64) ([]byte, *url.URL, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
+	if err != nil {
+		return nil, nil, err
 	}
 	req.Header.Set("User-Agent", "Mozilla/5.0 (ZainSaham)")
 
 	resp, err := n.http.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("berita %s gagal diambil: %w", ticker, err)
+		return nil, nil, err
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode >= http.StatusBadRequest {
-		return nil, fmt.Errorf("berita %s gagal diambil: HTTP %d", ticker, resp.StatusCode)
+		return nil, nil, fmt.Errorf("HTTP %d", resp.StatusCode)
 	}
 
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, 10<<20))
-	if err != nil {
-		return nil, fmt.Errorf("berita %s gagal diambil: %w", ticker, err)
-	}
-
-	items, err := parseNews(ticker, raw, n.limit)
-	if err != nil {
-		return nil, err
-	}
-
-	n.enrichImages(ctx, items)
-
-	return items, nil
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, limit))
+	return raw, resp.Request.URL, err
 }
 
-func parseNews(ticker string, raw []byte, limit int) ([]models.News, error) {
-	var feed struct {
-		Channel struct {
-			Items []struct {
-				Title       string `xml:"title"`
-				Link        string `xml:"link"`
-				PubDate     string `xml:"pubDate"`
-				Description string `xml:"description"`
-				Source      string `xml:"source"`
-				Media       []struct {
-					URL string `xml:"url,attr"`
-				} `xml:"content"`
-				Thumbnail []struct {
-					URL string `xml:"url,attr"`
-				} `xml:"thumbnail"`
-				Enclosure struct {
-					URL  string `xml:"url,attr"`
-					Type string `xml:"type,attr"`
-				} `xml:"enclosure"`
-			} `xml:"item"`
-		} `xml:"channel"`
-	}
-
-	if err := xml.Unmarshal(raw, &feed); err != nil {
-		return nil, fmt.Errorf("berita %s gagal dibaca: %w", ticker, err)
-	}
-
+func parseNews(ticker string, limit int, feeds ...[]byte) ([]models.News, error) {
+	tickerWord := regexp.MustCompile(`\b` + regexp.QuoteMeta(ticker) + `\b`)
 	seen := map[string]bool{}
 	var items []models.News
 
-	for _, item := range feed.Channel.Items {
-		source := truncate(strings.TrimSpace(item.Source), 100)
-		title := strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(item.Title), " - "+source))
-		link := strings.TrimSpace(item.Link)
-		description := cleanText(item.Description)
-
-		if title == "" || link == "" || len(link) > 500 || seen[link] {
-			continue
+	for _, raw := range feeds {
+		var feed struct {
+			Channel struct {
+				Items []struct {
+					Title       string `xml:"title"`
+					Link        string `xml:"link"`
+					PubDate     string `xml:"pubDate"`
+					Description string `xml:"description"`
+					Source      string `xml:"Source"`
+					Image       string `xml:"Image"`
+				} `xml:"item"`
+			} `xml:"channel"`
 		}
 
-		if !strings.Contains(strings.ToUpper(title+" "+description), ticker) {
-			continue
+		if err := xml.Unmarshal(raw, &feed); err != nil {
+			return nil, fmt.Errorf("berita %s gagal dibaca: %w", ticker, err)
 		}
 
-		seen[link] = true
+		for _, item := range feed.Channel.Items {
+			title := cleanText(item.Title)
+			link := articleURL(item.Link)
+			description := cleanText(item.Description)
 
-		news := models.News{Title: truncate(title, 255), SourceURL: link}
-		if source != "" {
-			news.Source = new(source)
-		}
-
-		if published, err := time.Parse(time.RFC1123, strings.TrimSpace(item.PubDate)); err == nil {
-			news.PublishedAt = new(published.UTC())
-		}
-
-		content := strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(description, title), source))
-		if len([]rune(content)) >= 20 {
-			news.Content = new(content)
-		}
-
-		var candidates []string
-		for _, m := range item.Media {
-			candidates = append(candidates, m.URL)
-		}
-		for _, t := range item.Thumbnail {
-			candidates = append(candidates, t.URL)
-		}
-		if strings.HasPrefix(strings.ToLower(item.Enclosure.Type), "image/") || item.Enclosure.Type == "" {
-			candidates = append(candidates, item.Enclosure.URL)
-		}
-		if m := imgSrcRe.FindStringSubmatch(item.Description); len(m) >= 2 {
-			candidates = append(candidates, m[1])
-		}
-		for _, rawImg := range candidates {
-			if valid := normalizeImageURL(rawImg, link); valid != "" {
-				news.ImageURL = new(valid)
-				break
+			if title == "" || link == "" || seen[link] || !tickerWord.MatchString(title+" "+description) {
+				continue
 			}
-		}
 
-		items = append(items, news)
+			seen[link] = true
+
+			news := models.News{Title: truncate(title, 255), SourceURL: link, ImageURL: imageURL(nil, item.Image)}
+			if source := truncate(strings.TrimSpace(item.Source), 100); source != "" {
+				news.Source = new(source)
+			}
+
+			if published, err := time.Parse(time.RFC1123, strings.TrimSpace(item.PubDate)); err == nil {
+				news.PublishedAt = new(published.UTC())
+			}
+
+			if len([]rune(description)) >= 20 {
+				news.Content = new(description)
+			}
+
+			items = append(items, news)
+		}
 	}
 
 	sort.SliceStable(items, func(i, j int) bool {
@@ -182,212 +178,43 @@ func parseNews(ticker string, raw []byte, limit int) ([]models.News, error) {
 	return items, nil
 }
 
-func (n *NewsFeed) enrichImages(ctx context.Context, items []models.News) {
-	var indices []int
-	for i := range items {
-		if items[i].ImageURL == nil || *items[i].ImageURL == "" {
-			indices = append(indices, i)
-		}
-	}
-	if len(indices) == 0 {
-		return
+func articleURL(link string) string {
+	if bing, err := url.Parse(strings.TrimSpace(link)); err == nil && strings.HasSuffix(bing.Hostname(), "bing.com") {
+		link = bing.Query().Get("url")
 	}
 
-	client := &http.Client{Timeout: 7 * time.Second}
-	jobs := make(chan int, len(indices))
-	for _, idx := range indices {
-		jobs <- idx
-	}
-	close(jobs)
-
-	workers := min(4, len(indices))
-	var wg sync.WaitGroup
-	wg.Add(workers)
-	for range workers {
-		go func() {
-			defer wg.Done()
-			for idx := range jobs {
-				if ctx.Err() != nil {
-					return
-				}
-				itemCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
-				img := resolveArticleImage(itemCtx, client, items[idx].SourceURL)
-				cancel()
-				if img != "" {
-					items[idx].ImageURL = new(img)
-				}
-			}
-		}()
-	}
-	wg.Wait()
+	return webURL(nil, link, 500)
 }
 
-func resolveArticleImage(ctx context.Context, client *http.Client, rawURL string) string {
-	targetURL := rawURL
-	if strings.Contains(rawURL, "news.google.com") {
-		resolved := resolveGoogleNewsURL(ctx, client, rawURL)
-		if resolved == "" || strings.Contains(resolved, "news.google.com") {
-			return ""
-		}
-		targetURL = resolved
+func imageURL(page *url.URL, raw string) *string {
+	image := webURL(page, html.UnescapeString(raw), 1000)
+	if image == "" {
+		return nil
+	}
+	if rest, ok := strings.CutPrefix(image, "http://"); ok {
+		image = "https://" + rest
 	}
 
-	return fetchOGImage(ctx, client, targetURL)
+	return &image
 }
 
-func resolveGoogleNewsURL(ctx context.Context, client *http.Client, rawURL string) string {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+func webURL(base *url.URL, raw string, limit int) string {
+	target, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil {
 		return ""
 	}
-	req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
-
-	resp, err := client.Do(req)
-	if err != nil {
-		return ""
+	if base != nil {
+		target = base.ResolveReference(target)
 	}
-	defer resp.Body.Close()
-
-	if finalURL := resp.Request.URL.String(); finalURL != "" && !strings.Contains(finalURL, "news.google.com") {
-		return finalURL
-	}
-
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
-	if err != nil {
+	if target.Host == "" || (target.Scheme != "http" && target.Scheme != "https") || len(target.String()) > limit {
 		return ""
 	}
 
-	s := string(body)
-	idM, tsM, sgM := attrIDRe.FindStringSubmatch(s), attrTSRe.FindStringSubmatch(s), attrSGRe.FindStringSubmatch(s)
-	if len(idM) < 2 || len(tsM) < 2 || len(sgM) < 2 {
-		return ""
-	}
-
-	inner, err := json.Marshal([]any{
-		"garturlreq",
-		[]any{
-			[]any{"en-ID", "ID", []any{"FINANCE_TOP_INDICES", "WEB_TEST_1_0_0"}, nil, nil, 1, 1, "ID:en", nil, 180, nil, nil, nil, nil, nil, 0},
-			"en-ID", "ID", 1, []int{2, 3, 4, 8}, 1, 0, "655000234", 0, 0, nil, 0,
-		},
-		idM[1],
-		tsM[1],
-		sgM[1],
-	})
-	if err != nil {
-		return ""
-	}
-
-	outer, err := json.Marshal([]any{[]any{[]any{"Fbv4je", string(inner), nil, "generic"}}})
-	if err != nil {
-		return ""
-	}
-
-	form := url.Values{"f.req": {string(outer)}}.Encode()
-	postReq, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://news.google.com/_/DotsSplashUi/data/batchexecute", strings.NewReader(form))
-	if err != nil {
-		return ""
-	}
-	postReq.Header.Set("Content-Type", "application/x-www-form-urlencoded;charset=UTF-8")
-	postReq.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
-
-	postResp, err := client.Do(postReq)
-	if err != nil {
-		return ""
-	}
-	defer postResp.Body.Close()
-
-	postBody, err := io.ReadAll(io.LimitReader(postResp.Body, 256<<10))
-	if err != nil {
-		return ""
-	}
-
-	for line := range strings.SplitSeq(string(postBody), "\n") {
-		line = strings.TrimSpace(line)
-		if !strings.HasPrefix(line, "[[") {
-			continue
-		}
-		var outerArr [][]any
-		if json.Unmarshal([]byte(line), &outerArr) != nil || len(outerArr) == 0 || len(outerArr[0]) <= 2 {
-			continue
-		}
-		payloadStr, ok := outerArr[0][2].(string)
-		if !ok {
-			continue
-		}
-		var resArr []any
-		if json.Unmarshal([]byte(payloadStr), &resArr) == nil && len(resArr) > 1 {
-			if target, ok := resArr[1].(string); ok && strings.HasPrefix(target, "http") {
-				return target
-			}
-		}
-	}
-
-	return ""
-}
-
-func fetchOGImage(ctx context.Context, client *http.Client, pageURL string) string {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, pageURL, nil)
-	if err != nil {
-		return ""
-	}
-	req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
-
-	resp, err := client.Do(req)
-	if err != nil {
-		return ""
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode >= http.StatusBadRequest {
-		return ""
-	}
-
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 256<<10))
-	if err != nil {
-		return ""
-	}
-
-	for _, tag := range metaTagRe.FindAllString(string(body), -1) {
-		p := metaPropRe.FindStringSubmatch(tag)
-		c := metaContRe.FindStringSubmatch(tag)
-		if len(p) < 2 || len(c) < 2 {
-			continue
-		}
-		name := strings.ToLower(strings.TrimSpace(p[1]))
-		if name == "og:image" || name == "twitter:image" || name == "twitter:image:src" {
-			if img := normalizeImageURL(c[1], pageURL); img != "" {
-				return img
-			}
-		}
-	}
-
-	return ""
-}
-
-func normalizeImageURL(rawImg, basePageURL string) string {
-	imgURL := strings.TrimSpace(html.UnescapeString(rawImg))
-	if imgURL == "" || strings.HasPrefix(imgURL, "data:") {
-		return ""
-	}
-	if strings.HasPrefix(imgURL, "//") {
-		imgURL = "https:" + imgURL
-	} else if strings.HasPrefix(imgURL, "/") {
-		if u, err := url.Parse(basePageURL); err == nil && u.Scheme != "" && u.Host != "" {
-			imgURL = u.Scheme + "://" + u.Host + imgURL
-		}
-	}
-	if (!strings.HasPrefix(imgURL, "http://") && !strings.HasPrefix(imgURL, "https://")) || len(imgURL) > 1000 {
-		return ""
-	}
-
-	return imgURL
+	return target.String()
 }
 
 func cleanText(value string) string {
-	text := html.UnescapeString(htmlTag.ReplaceAllString(value, " "))
-	text = strings.ReplaceAll(text, " ", " ")
-
-	return strings.TrimSpace(whitespace.ReplaceAllString(text, " "))
+	return strings.Join(strings.Fields(html.UnescapeString(htmlTag.ReplaceAllString(value, " "))), " ")
 }
 
 func truncate(value string, limit int) string {

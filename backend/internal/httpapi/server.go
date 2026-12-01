@@ -18,6 +18,7 @@ type Server struct {
 	market          *market.Service
 	analysis        *analysis.Service
 	intradayLimiter *rateLimiter
+	loginLimiter    *rateLimiter
 }
 
 func NewServer(db *gorm.DB, cfg config.App, marketService *market.Service, analysisService *analysis.Service) *Server {
@@ -29,6 +30,7 @@ func NewServer(db *gorm.DB, cfg config.App, marketService *market.Service, analy
 		market:          marketService,
 		analysis:        analysisService,
 		intradayLimiter: newRateLimiter(45, time.Minute),
+		loginLimiter:    newRateLimiter(10, 15*time.Minute),
 	}
 }
 
@@ -60,13 +62,13 @@ func (s *Server) Router() *gin.Engine {
 	api.GET("/compare", s.compareStocks)
 	api.GET("/stocks/:stockId", s.showStock)
 	api.GET("/stocks/:stockId/prices", s.stockPrices)
-	api.GET("/stocks/:stockId/quote", s.stockQuote)
 	api.GET("/stocks/:stockId/indicators", s.stockIndicators)
 	api.GET("/stocks/:stockId/fundamentals", s.stockFundamentals)
 	api.GET("/stocks/:stockId/news", s.stockNews)
 	api.GET("/news", s.newsFeed)
 
 	private := api.Group("", s.requireAuth)
+	private.GET("/stocks/:stockId/quote", s.rateLimitIntraday, s.stockQuote)
 	private.GET("/stocks/:stockId/intraday", s.rateLimitIntraday, s.stockIntraday)
 	private.GET("/me", s.me)
 	private.POST("/logout", s.logout)
@@ -90,5 +92,5 @@ func (s *Server) Router() *gin.Engine {
 	private.DELETE("/ai-sessions/:sessionId", s.deleteSession)
 
 	return router
-	
+
 }

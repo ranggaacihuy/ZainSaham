@@ -152,7 +152,6 @@ export default function StockListPage() {
             )}
           </div>
 
-          {/* Subtle progress sweep during refetch */}
           {isRefetching && (
             <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] overflow-hidden bg-surface-2" aria-hidden="true">
               <div className="animate-scan-bar h-full w-1/3 rounded-full bg-iris/80" />
@@ -219,7 +218,6 @@ export default function StockListPage() {
                         className="group animate-fade-up active:bg-surface-2/80"
                       >
                         <Td className="relative h-16 px-5 sm:px-6">
-                          {/* Adaptive Semantic Hover Accent */}
                           <span
                             aria-hidden="true"
                             className={`pointer-events-none absolute inset-y-2 left-0 w-0.5 origin-center scale-y-0 rounded-r-full transition-transform duration-200 ease-out group-hover:scale-y-100 ${toneBar[tone]}`}

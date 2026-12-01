@@ -1,18 +1,21 @@
 package httpapi
 
 import (
+	"errors"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/ranggaacihuy/zainsaham/backend/internal/auth"
 	"github.com/ranggaacihuy/zainsaham/backend/internal/models"
+	"gorm.io/gorm"
 )
 
 type registerRequest struct {
 	Name                 string `json:"name" binding:"required,max=100"`
 	Email                string `json:"email" binding:"required,email,max=150"`
-	Password 			 string `json:"password" binding:"required,min=8,max=72,strong_password"`
+	Password             string `json:"password" binding:"required,min=8,max=72,strong_password"`
 	PasswordConfirmation string `json:"password_confirmation" binding:"required,eqfield=Password"`
 }
 
@@ -29,17 +32,6 @@ func (s *Server) register(c *gin.Context) {
 
 	email := strings.ToLower(strings.TrimSpace(req.Email))
 
-	var count int64
-	if err := s.db.Unscoped().Model(&models.User{}).Where("email = ?", email).Count(&count).Error; err != nil {
-		serverError(c, err)
-		return
-	}
-
-	if count > 0 {
-		validationError(c, "email", "Email sudah terdaftar.")
-		return
-	}
-
 	hash, err := auth.HashPassword(req.Password, s.cfg.BcryptCost)
 	if err != nil {
 		serverError(c, err)
@@ -47,7 +39,10 @@ func (s *Server) register(c *gin.Context) {
 	}
 
 	user := models.User{Name: strings.TrimSpace(req.Name), Email: email, PasswordHash: hash}
-	if err := s.db.Create(&user).Error; err != nil {
+	if err := s.db.Create(&user).Error; errors.Is(err, gorm.ErrDuplicatedKey) {
+		validationError(c, "email", "Email sudah terdaftar.")
+		return
+	} else if err != nil {
 		serverError(c, err)
 		return
 	}
@@ -67,8 +62,14 @@ func (s *Server) login(c *gin.Context) {
 		return
 	}
 
+	email := strings.ToLower(strings.TrimSpace(req.Email))
+	if !s.loginLimiter.allow("login:"+email, time.Now()) {
+		fail(c, http.StatusTooManyRequests, "Terlalu banyak percobaan masuk. Coba lagi dalam 15 menit.")
+		return
+	}
+
 	var user models.User
-	err := s.db.Where("email = ?", strings.ToLower(strings.TrimSpace(req.Email))).First(&user).Error
+	err := s.db.Where("email = ?", email).First(&user).Error
 	if err != nil || !auth.CheckPassword(user.PasswordHash, req.Password) {
 		fail(c, http.StatusUnauthorized, "Email atau kata sandi salah.")
 		return

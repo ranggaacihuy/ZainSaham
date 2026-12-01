@@ -10,7 +10,7 @@ export default function WatchlistButton({ stock, compact = false, className = ''
   const pending = stockId ? watchlist.isPending(stockId) : false;
 
   const clickedRef = useRef(false);
-  const [anim, setAnim] = useState(null); // 'in' | 'out' | null
+  const [anim, setAnim] = useState(null);
 
   useEffect(() => {
     if (!clickedRef.current) return;

@@ -166,17 +166,17 @@ func TestProfileUpdate(t *testing.T) {
 
 	e.call(http.MethodPut, "/api/profile", token, map[string]any{
 		"name": "Budi", "email": "budi@example.test", "current_password": "rahasia123",
-		"password": "sandibaru1", "password_confirmation": "beda",
+		"password": "S4ndiBaru!", "password_confirmation": "beda",
 	}).assertStatus(http.StatusUnprocessableEntity).
 		assertPath("errors.password.0", "Konfirmasi kata sandi tidak cocok.")
 
 	e.call(http.MethodPut, "/api/profile", token, map[string]any{
 		"name": "Budi", "email": "Baru@Example.test", "current_password": "rahasia123",
-		"password": "sandibaru1", "password_confirmation": "sandibaru1",
+		"password": "S4ndiBaru!", "password_confirmation": "S4ndiBaru!",
 	}).assertStatus(http.StatusOK).
 		assertPath("data.email", "baru@example.test")
 
-	e.call(http.MethodPost, "/api/login", "", map[string]any{"email": "baru@example.test", "password": "sandibaru1"}).
+	e.call(http.MethodPost, "/api/login", "", map[string]any{"email": "baru@example.test", "password": "S4ndiBaru!"}).
 		assertStatus(http.StatusOK)
 }
 
@@ -198,7 +198,7 @@ func TestProfileDelete(t *testing.T) {
 		assertStatus(http.StatusUnauthorized)
 
 	e.call(http.MethodPost, "/api/register", "", map[string]any{
-		"name": "Budi", "email": "budi@example.test", "password": "rahasia123", "password_confirmation": "rahasia123",
+		"name": "Budi", "email": "budi@example.test", "password": "R4hasia!Kuat", "password_confirmation": "R4hasia!Kuat",
 	}).assertStatus(http.StatusCreated)
 
 	var archived int64

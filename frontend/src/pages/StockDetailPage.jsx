@@ -7,6 +7,7 @@ import StockLogo from '../components/StockLogo';
 import TechnicalChart from '../components/TechnicalChart';
 import FundamentalChart from '../components/FundamentalChart';
 import NewsModal from '../components/NewsModal';
+import NewsThumbnail from '../components/NewsThumbnail';
 import NotFound from '../components/NotFound';
 import WatchlistButton from '../components/WatchlistButton';
 import useAsync from '../hooks/useAsync';
@@ -231,14 +232,17 @@ function NewsTab({ stock }) {
             <button
               type="button"
               onClick={() => setSelected({ ...item, ticker: stock.ticker })}
-              className="block w-full px-4 py-3 text-left transition-colors duration-150 hover:bg-surface-2 sm:px-5"
+              className="group flex w-full items-start gap-3.5 px-4 py-3 text-left transition-colors duration-150 hover:bg-surface-2 sm:px-5"
             >
-              <p className="text-sm font-medium text-text">{item.title}</p>
-              <p className="mt-1 line-clamp-2 text-sm text-text-muted">{item.content}</p>
-              <p className="mt-1.5 flex items-center gap-1 text-xs text-text-muted">
-                {[item.source, dateTime(item.published_at)].filter(Boolean).join(' · ')}
-                {item.source_url && <ExternalLink className="h-3 w-3" aria-hidden="true" />}
-              </p>
+              <NewsThumbnail imageUrl={item.image_url} ticker={stock.ticker} />
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium text-text">{item.title}</p>
+                <p className="mt-1 line-clamp-2 text-sm text-text-muted">{item.content}</p>
+                <p className="mt-1.5 flex items-center gap-1 text-xs text-text-muted">
+                  {[item.source, dateTime(item.published_at)].filter(Boolean).join(' · ')}
+                  {item.source_url && <ExternalLink className="h-3 w-3" aria-hidden="true" />}
+                </p>
+              </div>
             </button>
           </li>
         ))}

@@ -20,8 +20,8 @@ export default function useLiveQuote(stockId, onPrice) {
 
     const schedule = () => {
       clearTimeout(timer);
-      if (!cancelled && lastOpen && document.visibilityState === 'visible') {
-        timer = setTimeout(tick, POLL_INTERVAL);
+      if (!cancelled && document.visibilityState === 'visible') {
+        timer = setTimeout(tick, lastOpen ? POLL_INTERVAL : 10 * POLL_INTERVAL);
       }
     };
 

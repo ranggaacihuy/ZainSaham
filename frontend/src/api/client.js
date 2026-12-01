@@ -2,12 +2,11 @@ import axios from 'axios';
 import config from '../config';
 
 export class ApiError extends Error {
-  constructor({ status = 0, message, fieldErrors = {}, data = null }) {
+  constructor({ status = 0, message, fieldErrors = {} }) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.fieldErrors = fieldErrors;
-    this.data = data;
   }
 }
 
@@ -76,7 +75,6 @@ function toApiError(error) {
     status,
     message: ownMessage || fallback,
     fieldErrors: status === 422 && body.errors && typeof body.errors === 'object' ? body.errors : {},
-    data: body.data ?? null,
   });
 }
 
@@ -99,7 +97,13 @@ api.interceptors.request.use((reqConfig) => {
 
 api.interceptors.response.use(
   (response) => response,
-  (error) => Promise.reject(toApiError(error)),
+  (error) => {
+    if (error?.response?.status === 401 && error.config?.headers?.Authorization) {
+      setAuthToken(null);
+      window.location.assign('/login');
+    }
+    return Promise.reject(toApiError(error));
+  },
 );
 
 export function unwrap(response) {
@@ -111,7 +115,6 @@ export function unwrap(response) {
     throw new ApiError({
       status: response.status,
       message: body.message || 'Permintaan gagal.',
-      data: body.data ?? null,
     });
   }
   return body.data;

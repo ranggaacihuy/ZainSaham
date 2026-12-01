@@ -127,7 +127,6 @@ export default function AppLayout() {
             aria-label="Navigasi utama"
             className="hidden items-center gap-1 lg:absolute lg:left-1/2 lg:flex lg:-translate-x-1/2"
           >
-            {/* Sliding Active Pill */}
             <span
               aria-hidden="true"
               className={`pointer-events-none absolute left-0 top-0 h-9 rounded-badges bg-accent ${
@@ -212,7 +211,6 @@ export default function AppLayout() {
         aria-label="Navigasi utama"
         className="fixed inset-x-3 bottom-3 z-30 grid h-16 grid-cols-6 overflow-hidden rounded-badges border border-border bg-surface/95 backdrop-blur-md lg:hidden"
       >
-        {/* Mobile Sliding Pill */}
         {activeIndex >= 0 && (
           <span
             aria-hidden="true"

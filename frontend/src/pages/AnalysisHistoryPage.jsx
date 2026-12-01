@@ -1,10 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowRight,
-  Check,
   ChevronRight,
-  Copy,
   MessageSquareText,
   Plus,
   RefreshCw,
@@ -14,6 +12,7 @@ import {
 import { Button, EmptyState, ErrorState, PageHeader, Skeleton, SkeletonText, Tabs } from '../components/ui';
 import AnalysisResult from '../components/AnalysisResult';
 import ConfirmModal from '../components/ConfirmModal';
+import CopyReplyButton from '../components/CopyReplyButton';
 import MarkdownText from '../components/MarkdownText';
 import StockLogo from '../components/StockLogo';
 import StockSelectDropdown from '../components/StockSelectDropdown';
@@ -47,49 +46,6 @@ function TypeTag({ session }) {
   );
 }
 
-function CopyReplyButton({ text }) {
-  const [copied, setCopied] = useState(false);
-  const timerRef = useRef(null);
-
-  useEffect(() => () => clearTimeout(timerRef.current), []);
-
-  const handleCopy = async () => {
-    try {
-      await navigator.clipboard?.writeText(text);
-      setCopied(true);
-      clearTimeout(timerRef.current);
-      timerRef.current = setTimeout(() => setCopied(false), 1800);
-    } catch {
-      // Abaikan jika izin clipboard dibatasi browser
-    }
-  };
-
-  return (
-    <button
-      type="button"
-      onClick={handleCopy}
-      className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium transition-all duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-iris ${
-        copied
-          ? 'bg-iris/10 text-iris'
-          : 'text-text-muted opacity-70 hover:bg-surface-2 hover:text-text hover:opacity-100'
-      }`}
-      aria-label={copied ? 'Jawaban disalin' : 'Salin jawaban AI'}
-    >
-      {copied ? (
-        <>
-          <Check className="animate-pop-in h-3 w-3" strokeWidth={2.25} aria-hidden="true" />
-          <span>Disalin</span>
-        </>
-      ) : (
-        <>
-          <Copy className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
-          <span>Salin</span>
-        </>
-      )}
-    </button>
-  );
-}
-
 function SessionList({ sessions, selectedId, deletingId, listKey, listAnim, onSelect }) {
   return (
     <ul key={listKey} className={`flex-1 divide-y divide-border overflow-y-auto ${listAnim}`}>
@@ -113,7 +69,6 @@ function SessionList({ sessions, selectedId, deletingId, listKey, listAnim, onSe
                 active ? 'bg-surface-2' : 'hover:bg-surface-2/60'
               }`}
             >
-              {/* Animated left accent bar */}
               <span
                 className={`absolute inset-y-0 left-0 w-[3px] origin-center bg-iris transition-transform duration-200 ease-out ${
                   active ? 'scale-y-100' : 'scale-y-0 group-hover:scale-y-35'
@@ -171,7 +126,6 @@ function ChatDetail({ session, onDelete }) {
       key={`chat-${session.session_id}`}
       className="animate-fade-up flex h-full min-h-[620px] flex-col overflow-hidden rounded-cards bg-surface shadow-subtle"
     >
-      {/* Sticky Reader Header */}
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4 sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
           {ticker && (
@@ -218,7 +172,6 @@ function ChatDetail({ session, onDelete }) {
         </div>
       </header>
 
-      {/* Full Scrollable Conversation Transcript */}
       <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5 sm:px-6">
         {messages.loading && (
           <div className="space-y-4">
@@ -267,7 +220,6 @@ function ChatDetail({ session, onDelete }) {
           )}
       </div>
 
-      {/* Bottom Action Footer */}
       <footer className="flex items-center justify-between gap-3 border-t border-border bg-bg/40 px-5 py-3.5 sm:px-6">
         <span className="text-xs text-text-muted">Bukan saran investasi. Lakukan riset mandiri.</span>
         <Link
@@ -315,7 +267,6 @@ function AnalysisDetail({ detail, versionId, onVersion, onReanalyze, onDelete, r
       key={`analysis-${session.session_id}`}
       className="animate-fade-up flex h-full min-h-[620px] flex-col overflow-hidden rounded-cards bg-surface shadow-subtle"
     >
-      {/* Sticky Reader Header */}
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4 sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
           {ticker && (
@@ -379,7 +330,6 @@ function AnalysisDetail({ detail, versionId, onVersion, onReanalyze, onDelete, r
         </div>
       </header>
 
-      {/* Full Scrollable Body */}
       <div className="flex-1 overflow-y-auto">
         {running && (
           <div className="animate-fade-up border-b border-border bg-iris/[0.03] p-5 sm:p-6" aria-live="polite">
@@ -408,7 +358,6 @@ function AnalysisDetail({ detail, versionId, onVersion, onReanalyze, onDelete, r
         )}
       </div>
 
-      {/* Bottom Action Footer */}
       <footer className="flex items-center justify-between gap-3 border-t border-border bg-bg/40 px-5 py-3.5 sm:px-6">
         <span className="num text-xs text-text-muted">
           {current?.model_name ? `Model ${current.model_name}` : 'Laporan Analisis AI'}
@@ -623,9 +572,7 @@ export default function AnalysisHistoryPage() {
         )}
       </div>
 
-      {/* Full-Height Master-Detail Split View */}
       <div className="grid min-h-[620px] grid-cols-1 items-stretch gap-6 lg:grid-cols-12">
-        {/* Left Column — Session List (36% / 4 cols) */}
         <section className="flex min-h-[620px] flex-col overflow-hidden rounded-cards bg-surface shadow-subtle lg:col-span-4">
           <header className="sticky top-0 z-[1] flex items-center justify-between gap-3 border-b border-border bg-surface px-5 py-4">
             <h2 className="text-base font-medium text-text">Riwayat</h2>
@@ -684,7 +631,6 @@ export default function AnalysisHistoryPage() {
           )}
         </section>
 
-        {/* Right Column — Full Document & Conversation Reader (64% / 8 cols) */}
         <div className="min-w-0 lg:col-span-8">{detailBody}</div>
       </div>
     </div>

@@ -85,18 +85,16 @@ function WatchlistSummaryBar({ items }) {
 
     for (const item of items) {
       const ch = item.summary?.change_pct;
+      if (ch == null) continue;
       const tone = toneOf(ch);
       if (tone === 'up') up += 1;
       else if (tone === 'down') down += 1;
       else flat += 1;
-
-      if (ch !== null && ch !== undefined && Number.isFinite(Number(ch))) {
-        sumPct += Number(ch);
-        pctCount += 1;
-      }
+      sumPct += ch;
+      pctCount += 1;
     }
 
-    const total = items.length || 1;
+    const total = pctCount || 1;
     return {
       up,
       down,
@@ -273,7 +271,6 @@ export default function WatchlistPage() {
                         }`}
                       >
                         <Td className="relative h-16 px-5 sm:px-6">
-                          {/* Adaptive Semantic Hover Accent */}
                           <span
                             aria-hidden="true"
                             className={`pointer-events-none absolute inset-y-2 left-0 w-0.5 origin-center scale-y-0 rounded-r-full transition-transform duration-200 ease-out group-hover:scale-y-100 ${toneBar[tone]}`}

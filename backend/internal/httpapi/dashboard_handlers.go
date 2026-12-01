@@ -14,7 +14,7 @@ import (
 const (
 	dashboardNews     = 5
 	dashboardAnalyses = 3
-	dashboardMovers   = 5
+	dashboardMovers   = 10
 )
 
 type mover struct {
@@ -45,13 +45,22 @@ func (s *Server) dashboard(c *gin.Context) {
 	analyses := []analysisItem{}
 
 	if len(stockIDs) > 0 {
+		var rows []models.News
 		if err := s.db.Preload("Stock").
-			Where("stock_id IN ?", stockIDs).
+			Where("stock_id IN ? AND image_url IS NOT NULL", stockIDs).
 			Order("published_at desc").
-			Limit(dashboardNews).
-			Find(&news).Error; err != nil {
+			Limit(dashboardNews * len(stockIDs)).
+			Find(&rows).Error; err != nil {
 			serverError(c, err)
 			return
+		}
+
+		seen := map[string]bool{}
+		for _, row := range rows {
+			if !seen[row.SourceURL] && len(news) < dashboardNews {
+				seen[row.SourceURL] = true
+				news = append(news, row)
+			}
 		}
 
 		if analyses, err = s.latestAnalyses(user.UserID, stockIDs); err != nil {
@@ -60,7 +69,13 @@ func (s *Server) dashboard(c *gin.Context) {
 		}
 	}
 
-	gainers, losers, lastDate, err := s.movers()
+	gainers, losers, lastDate, date, err := s.movers()
+	if err != nil {
+		serverError(c, err)
+		return
+	}
+
+	stats, err := s.watchlistStats(stockIDs, date)
 	if err != nil {
 		serverError(c, err)
 		return
@@ -75,7 +90,7 @@ func (s *Server) dashboard(c *gin.Context) {
 	ok(c, gin.H{
 		"last_price_date": lastDate,
 		"index":           index,
-		"stats":           watchlistStats(watchlist),
+		"stats":           stats,
 		"watchlist":       watchlist,
 		"news":            news,
 		"analyses":        analyses,
@@ -83,11 +98,17 @@ func (s *Server) dashboard(c *gin.Context) {
 	})
 }
 
-func watchlistStats(items []watchlistItem) gin.H {
+func (s *Server) watchlistStats(ids []uint, date *models.Date) (gin.H, error) {
 	var changes []float64
-	for _, item := range items {
-		if item.Summary != nil && item.Summary.ChangePct != nil {
-			changes = append(changes, *item.Summary.ChangePct)
+	if date != nil {
+		summaries, err := s.market.Summaries(ids, market.SummaryOptions{AsOf: date})
+		if err != nil {
+			return nil, err
+		}
+		for _, summary := range summaries {
+			if onDate(summary, date) {
+				changes = append(changes, *summary.ChangePct)
+			}
 		}
 	}
 
@@ -106,7 +127,11 @@ func watchlistStats(items []watchlistItem) gin.H {
 		average = new(math.Round(sum/float64(len(changes))*100) / 100)
 	}
 
-	return gin.H{"count": len(items), "avg_change_pct": average, "up": up, "down": down}
+	return gin.H{"count": len(ids), "avg_change_pct": average, "up": up, "down": down}, nil
+}
+
+func onDate(summary *market.Summary, date *models.Date) bool {
+	return summary != nil && summary.PriceDate != nil && summary.PriceDate.Equal(date.Time) && summary.ChangePct != nil
 }
 
 func (s *Server) latestAnalyses(userID uint, stockIDs []uint) ([]analysisItem, error) {
@@ -154,10 +179,10 @@ func (s *Server) marketIndex() (*mover, error) {
 	return &mover{Stock: index, Summary: summaries[index.StockID]}, nil
 }
 
-func (s *Server) movers() ([]mover, []mover, *models.Date, error) {
+func (s *Server) movers() ([]mover, []mover, *models.Date, *models.Date, error) {
 	var stocks []models.Stock
 	if err := s.db.Where("kind = ?", models.KindStock).Order("ticker").Find(&stocks).Error; err != nil {
-		return nil, nil, nil, err
+		return nil, nil, nil, nil, err
 	}
 
 	ids := make([]uint, len(stocks))
@@ -165,70 +190,44 @@ func (s *Server) movers() ([]mover, []mover, *models.Date, error) {
 		ids[i] = stock.StockID
 	}
 
-	summaries, err := s.market.Summaries(ids, market.SummaryOptions{})
-	if err != nil {
-		return nil, nil, nil, err
+	var dates []models.Date
+	if err := s.db.Model(&models.StockPrice{}).Where("stock_id IN ?", ids).Group("stock_id").Pluck("MAX(price_date)", &dates).Error; err != nil {
+		return nil, nil, nil, nil, err
 	}
 
-	var lastDate *models.Date
+	gainers, losers := []mover{}, []mover{}
+	if len(dates) == 0 {
+		return gainers, losers, nil, nil, nil
+	}
+
+	sort.Slice(dates, func(i, j int) bool { return dates[i].After(dates[j].Time) })
+	lastDate, date := &dates[0], &dates[(len(dates)-1)/2]
+
+	summaries, err := s.market.Summaries(ids, market.SummaryOptions{AsOf: date, Sparkline: sparklinePoints})
+	if err != nil {
+		return nil, nil, nil, nil, err
+	}
+
 	ranked := make([]mover, 0, len(stocks))
-
 	for _, stock := range stocks {
-		summary := summaries[stock.StockID]
-		if summary == nil {
-			continue
-		}
-
-		if summary.PriceDate != nil && (lastDate == nil || summary.PriceDate.After(lastDate.Time)) {
-			lastDate = summary.PriceDate
-		}
-
-		if summary.ChangePct != nil {
+		if summary := summaries[stock.StockID]; onDate(summary, date) {
 			ranked = append(ranked, mover{Stock: stock, Summary: summary})
 		}
 	}
 
 	sort.SliceStable(ranked, func(i, j int) bool { return *ranked[i].Summary.ChangePct > *ranked[j].Summary.ChangePct })
 
-	gainers := []mover{}
 	for _, item := range ranked {
 		if *item.Summary.ChangePct > 0 && len(gainers) < dashboardMovers {
 			gainers = append(gainers, item)
 		}
 	}
 
-	losers := []mover{}
 	for i := len(ranked) - 1; i >= 0; i-- {
 		if *ranked[i].Summary.ChangePct < 0 && len(losers) < dashboardMovers {
 			losers = append(losers, ranked[i])
 		}
 	}
 
-	// Ambil sparkline khusus untuk gainers & losers yang terpilih
-	moverIDs := make([]uint, 0, len(gainers)+len(losers))
-	for _, item := range gainers {
-		moverIDs = append(moverIDs, item.Stock.StockID)
-	}
-	for _, item := range losers {
-		moverIDs = append(moverIDs, item.Stock.StockID)
-	}
-
-	if len(moverIDs) > 0 {
-		withSparkline, err := s.market.Summaries(moverIDs, market.SummaryOptions{Sparkline: sparklinePoints})
-		if err != nil {
-			return nil, nil, nil, err
-		}
-		for i := range gainers {
-			if summary := withSparkline[gainers[i].Stock.StockID]; summary != nil {
-				gainers[i].Summary = summary
-			}
-		}
-		for i := range losers {
-			if summary := withSparkline[losers[i].Stock.StockID]; summary != nil {
-				losers[i].Summary = summary
-			}
-		}
-	}
-
-	return gainers, losers, lastDate, nil
+	return gainers, losers, lastDate, date, nil
 }

@@ -1,13 +1,7 @@
 @import "tailwindcss";
 @import "@fontsource-variable/inter";
 
-/*
- * High-Contrast Institutional Fintech Design System (Light & Dark Mode)
- * Reference tokens from theme.css
- */
-
 @theme {
-  /* ---- Raw palette tokens (from theme.css) ---- */
   --color-iris-gleam: #847dff;
   --color-cyan-signal: #00b3dd;
   --color-pale-iris: #d1c9ff;
@@ -25,32 +19,27 @@
   --color-pure: #ffffff;
   --color-void: #000000;
 
-  /* ---- Semantic theme tokens (default: Light Mode) ---- */
-  --color-bg: #f5f5f7;            /* --color-cloud */
-  --color-surface: #ffffff;       /* --color-pure */
-  --color-surface-2: #f0f0f2;     /* Secondary surface / Hover states */
-  --color-surface-3: #e5e5e7;     /* Pressed / tertiary neutral */
-  --color-border: #e5e5e7;        /* Dividers & borders */
-  --color-border-strong: #cacaca; /* --color-silver */
-  --color-input: #ffffff;         /* --color-pure */
-  --color-text: #0f1011;          /* --color-obsidian */
-  --color-text-muted: #6a6b6b;    /* --color-fog */
-  --color-text-subtle: #6a6b6b;   /* --color-fog */
+  --color-bg: #f5f5f7;
+  --color-surface: #ffffff;
+  --color-surface-2: #f0f0f2;
+  --color-surface-3: #e5e5e7;
+  --color-border: #e5e5e7;
+  --color-border-strong: #cacaca;
+  --color-input: #ffffff;
+  --color-text: #0f1011;
+  --color-text-muted: #6a6b6b;
+  --color-text-subtle: #6a6b6b;
 
-  /* Primary Buttons & Active Navbar Item: Obsidian bg with Pure text in Light Mode */
   --color-accent: #0f1011;
   --color-accent-hover: #2e2e2e;
   --color-accent-ink: #ffffff;
 
-  /* Micro-accent (Iris) — strictly for AI badges/active selection & focus rings */
-  --color-iris: #4b49aa;          /* --color-deep-iris in Light Mode */
+  --color-iris: #4b49aa;
 
-  /* Financial semantics (Light Mode) */
   --color-up: #16a34a;
   --color-down: #dc2626;
   --color-warn: #d97706;
 
-  /* ---- Typography (from theme.css) ---- */
   --font-sans: "Suisse Int'l", "Suisseintltrial", "Inter Variable", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-suisseintltrial: "Suisseintltrial", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-lyon-display: "Lyon Display", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -59,7 +48,6 @@
   --font-roboto-mono: "Roboto Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --font-suisseintl: "Suisseintl", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 
-  /* Standard Tailwind scale */
   --text-xs: 0.75rem;
   --text-xs--line-height: 1rem;
   --text-sm: 0.875rem;
@@ -69,7 +57,6 @@
   --text-xl: 1.25rem;
   --text-xl--line-height: 1.75rem;
 
-  /* Theme scale */
   --text-micro: 12px;
   --text-micro--line-height: 1.35;
   --text-mono-label: 12px;
@@ -98,7 +85,6 @@
   --text-display--line-height: 0.95;
   --text-display--letter-spacing: -0.04em;
 
-  /* ---- Border Radius Discipline (8px/10px controls, 12px cards, 9999px badges/nav pill) ---- */
   --radius-lg: 8px;
   --radius-xl: 12px;
   --radius-2xl: 16px;
@@ -110,35 +96,30 @@
   --radius-images: 24px;
   --radius-badges: 9999px;
 
-  /* ---- Elevation: crisp 1px border (no neon/glow shadows) ---- */
   --shadow-subtle: 0 0 0 1px var(--color-border);
   --shadow-lg: rgba(0, 0, 0, 0.2) 0px 18px 20px 0px;
   --shadow-dropdown: 0 10px 25px rgba(0, 0, 0, 0.08);
 }
 
-/* ---- Dark Mode Token Overrides ---- */
 html.dark {
   --shadow-dropdown: 0 12px 32px rgba(0, 0, 0, 0.45);
-  --color-bg: #090a0b;            /* --color-abyss */
-  --color-surface: #0f1011;       /* --color-obsidian */
-  --color-surface-2: #2e2e2e;     /* --color-graphite (Secondary surface / Hover) */
-  --color-surface-3: #3f4041;     /* --color-steel */
-  --color-border: #2e2e2e;        /* --color-graphite (Borders & Dividers) */
-  --color-border-strong: #3f4041; /* --color-steel */
-  --color-input: #0f1011;         /* --color-obsidian */
-  --color-text: #f5f5f7;          /* --color-cloud */
-  --color-text-muted: #9f9fa0;    /* --color-ash */
-  --color-text-subtle: #9f9fa0;   /* --color-ash */
+  --color-bg: #090a0b;
+  --color-surface: #0f1011;
+  --color-surface-2: #2e2e2e;
+  --color-surface-3: #3f4041;
+  --color-border: #2e2e2e;
+  --color-border-strong: #3f4041;
+  --color-input: #0f1011;
+  --color-text: #f5f5f7;
+  --color-text-muted: #9f9fa0;
+  --color-text-subtle: #9f9fa0;
 
-  /* Primary Buttons & Active Navbar Item: Pure bg with Obsidian text in Dark Mode */
-  --color-accent: #ffffff;        /* --color-pure */
-  --color-accent-hover: #cacaca;  /* --color-silver */
-  --color-accent-ink: #0f1011;    /* --color-obsidian */
+  --color-accent: #ffffff;
+  --color-accent-hover: #cacaca;
+  --color-accent-ink: #0f1011;
 
-  /* Micro-accent (Iris Gleam) in Dark Mode */
-  --color-iris: #847dff;          /* --color-iris-gleam */
+  --color-iris: #847dff;
 
-  /* Financial semantics (Dark Mode) */
   --color-up: #22c55e;
   --color-down: #ef4444;
   --color-warn: #f59e0b;

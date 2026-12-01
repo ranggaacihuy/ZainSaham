@@ -19,6 +19,7 @@ import (
 const (
 	tokenableType = "users"
 	tokenName     = "auth_token"
+	tokenTTL      = 30 * 24 * time.Hour
 )
 
 var ErrInvalidToken = errors.New("token tidak valid")
@@ -48,6 +49,7 @@ func IssueToken(db *gorm.DB, user *models.User) (string, error) {
 		TokenableID:   user.UserID,
 		Name:          tokenName,
 		Token:         digest(plain),
+		ExpiresAt:     new(time.Now().UTC().Add(tokenTTL)),
 	}
 
 	if err := db.Create(&token).Error; err != nil {
@@ -78,7 +80,11 @@ func Resolve(db *gorm.DB, bearer string) (*models.User, *models.PersonalAccessTo
 	}
 
 	now := time.Now().UTC()
-	if token.ExpiresAt != nil && token.ExpiresAt.Before(now) {
+	expiresAt := token.CreatedAt.Add(tokenTTL)
+	if token.ExpiresAt != nil {
+		expiresAt = *token.ExpiresAt
+	}
+	if expiresAt.Before(now) {
 		return nil, nil, ErrInvalidToken
 	}
 
@@ -87,7 +93,9 @@ func Resolve(db *gorm.DB, bearer string) (*models.User, *models.PersonalAccessTo
 		return nil, nil, ErrInvalidToken
 	}
 
-	db.Model(&token).UpdateColumn("last_used_at", now)
+	if token.LastUsedAt == nil || now.Sub(*token.LastUsedAt) > 5*time.Minute {
+		db.Model(&token).UpdateColumn("last_used_at", now)
+	}
 
 	return &user, &token, nil
 }
@@ -100,6 +108,10 @@ func digest(plain string) string {
 	sum := sha256.Sum256([]byte(plain))
 
 	return hex.EncodeToString(sum[:])
+}
+
+func RevokeOthers(db *gorm.DB, userID, keepID uint) error {
+	return db.Where("tokenable_type = ? AND tokenable_id = ? AND id <> ?", tokenableType, userID, keepID).Delete(&models.PersonalAccessToken{}).Error
 }
 
 func RevokeAll(db *gorm.DB, userID uint) error {

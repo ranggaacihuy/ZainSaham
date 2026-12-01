@@ -1,8 +1,6 @@
 import { forwardRef, useState } from 'react';
 import { ChevronDown, Eye, EyeOff } from 'lucide-react';
 
-// Surface: --color-pure (#ffffff) in Light Mode, --color-obsidian (#0f1011) in Dark Mode
-// Focus ring: micro-accent --color-iris (#4b49aa / #847dff) without glow shadow
 const controlClass =
   'w-full rounded-inputs border border-border bg-input text-sm text-text placeholder:text-text-muted ' +
   'transition-colors duration-150 hover:border-border-strong ' +

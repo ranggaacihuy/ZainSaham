@@ -76,7 +76,7 @@ func (s *Server) rateLimitIntraday(c *gin.Context) {
 	}
 
 	if !s.intradayLimiter.allow(key, time.Now()) {
-		fail(c, http.StatusTooManyRequests, "Terlalu banyak permintaan data intraday. Coba lagi sebentar.")
+		fail(c, http.StatusTooManyRequests, "Terlalu banyak permintaan data harga. Coba lagi sebentar.")
 		return
 	}
 

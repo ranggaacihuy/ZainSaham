@@ -5,6 +5,7 @@ import { Button, Field, Input, Modal, PageHeader } from '../components/ui';
 import { displayName, useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { fieldError } from '../api/client';
+import { validatePassword } from '../components/PasswordStrength';
 import { date } from '../lib/format';
 
 function initials(name) {
@@ -39,13 +40,11 @@ function CopyIdBadge({ userId }) {
   const handleCopy = async () => {
     if (userId === undefined || userId === null) return;
     try {
-      await navigator.clipboard?.writeText(String(userId));
+      await navigator.clipboard.writeText(String(userId));
       setCopied(true);
       clearTimeout(timerRef.current);
       timerRef.current = setTimeout(() => setCopied(false), 1800);
-    } catch {
-      // Abaikan jika izin clipboard dibatasi browser
-    }
+    } catch {}
   };
 
   return (
@@ -213,13 +212,6 @@ function ProfileForm({ user, onSave }) {
   );
 }
 
-const PASSWORD_CHECKS = [
-  { key: 'length', label: 'Min. 8 karakter', test: (v) => v.length >= 8 },
-  { key: 'case', label: 'Huruf besar & kecil', test: (v) => /[a-z]/.test(v) && /[A-Z]/.test(v) },
-  { key: 'number', label: 'Angka', test: (v) => /\d/.test(v) },
-  { key: 'symbol', label: 'Simbol (!@#$…)', test: (v) => /[^A-Za-z0-9]/.test(v) },
-];
-
 const STRENGTH_META = [
   { label: 'Lemah', bar: 'bg-down', text: 'text-down' },
   { label: 'Lemah', bar: 'bg-down', text: 'text-down' },
@@ -239,13 +231,13 @@ function PasswordForm({ user, onSave }) {
 
   useEffect(() => () => clearTimeout(savedTimerRef.current), []);
 
-  const checks = PASSWORD_CHECKS.map((rule) => ({ ...rule, passed: rule.test(password) }));
-  const score = checks.filter((c) => c.passed).length;
-  const strength = STRENGTH_META[score];
+  const { rules, isValid, errorMessage } = validatePassword(password);
+  const score = rules.filter((rule) => rule.passed).length;
+  const strength = STRENGTH_META[isValid ? 4 : Math.min(score, 3)];
 
   const hasConfirm = passwordConfirmation.length > 0;
   const passwordsMatch = password === passwordConfirmation;
-  const canSubmit = Boolean(currentPassword && password && passwordConfirmation && passwordsMatch) && !saving;
+  const canSubmit = Boolean(currentPassword && isValid && passwordConfirmation && passwordsMatch) && !saving;
 
   const onSubmit = async (event) => {
     event.preventDefault();
@@ -339,7 +331,6 @@ function PasswordForm({ user, onSave }) {
           </Field>
         </div>
 
-        {/* Progressive password strength & criteria checklist */}
         {password.length > 0 && (
           <div className="animate-dropdown-in rounded-lg border border-border bg-bg/70 p-3.5">
             <div className="flex items-center justify-between gap-2 text-xs">
@@ -357,9 +348,9 @@ function PasswordForm({ user, onSave }) {
               ))}
             </div>
             <ul className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5">
-              {checks.map((rule) => (
+              {rules.map((rule) => (
                 <li
-                  key={rule.key}
+                  key={rule.id}
                   className={`flex items-center gap-1.5 text-[11px] transition-colors duration-150 ${
                     rule.passed ? 'text-text' : 'text-text-muted'
                   }`}
@@ -376,6 +367,7 @@ function PasswordForm({ user, onSave }) {
                 </li>
               ))}
             </ul>
+            {score === rules.length && !isValid && <p className="mt-2 text-[11px] text-down">{errorMessage}</p>}
           </div>
         )}
       </div>
@@ -507,7 +499,6 @@ export default function ProfilePage() {
       <DeleteAccountModal open={confirmDelete} onClose={() => setConfirmDelete(false)} onConfirm={onDelete} />
 
       <div className="space-y-8">
-        {/* 1. Executive Identity Banner */}
         <section className="animate-fade-up flex flex-col justify-between gap-5 rounded-cards bg-surface p-6 shadow-subtle sm:flex-row sm:items-center">
           <div className="flex items-start gap-4 sm:items-center sm:gap-5">
             <div
@@ -543,9 +534,7 @@ export default function ProfilePage() {
           </div>
         </section>
 
-        {/* 2. Two-Column Editorial Settings Sections */}
         <div className="space-y-8 divide-y divide-border">
-          {/* Section 1: Ubah Profil */}
           <section className="animate-fade-up grid grid-cols-1 gap-6 lg:grid-cols-12" style={{ animationDelay: '60ms' }}>
             <div className="lg:col-span-4">
               <h2 className="text-base font-medium text-text">Ubah profil</h2>
@@ -558,7 +547,6 @@ export default function ProfilePage() {
             </div>
           </section>
 
-          {/* Section 2: Ubah Kata Sandi */}
           <section className="animate-fade-up grid grid-cols-1 gap-6 pt-8 lg:grid-cols-12" style={{ animationDelay: '120ms' }}>
             <div className="lg:col-span-4">
               <h2 className="text-base font-medium text-text">Ubah kata sandi</h2>
@@ -571,7 +559,6 @@ export default function ProfilePage() {
             </div>
           </section>
 
-          {/* Section 3: Zona Berbahaya */}
           <section className="animate-fade-up grid grid-cols-1 gap-6 pt-8 lg:grid-cols-12" style={{ animationDelay: '180ms' }}>
             <div className="lg:col-span-4">
               <h2 className="text-base font-medium text-text">Zona berbahaya</h2>

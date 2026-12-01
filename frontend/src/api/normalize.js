@@ -128,8 +128,7 @@ export function normalizeNews(raw) {
     content: raw.content ?? '',
     source: raw.source ?? '',
     source_url: raw.source_url || null,
-    image_url: raw.image_url || raw.thumbnail || raw.image || raw.url_to_image || null,
-    category: raw.category ?? '',
+    image_url: raw.image_url || null,
     published_at: raw.published_at ?? null,
     stock,
   };

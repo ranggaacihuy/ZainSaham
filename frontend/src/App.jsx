@@ -95,7 +95,6 @@ export default function App() {
                   <Route path="/stocks/:ticker" element={stockDetail} />
                   <Route path="/saham/:ticker" element={stockDetail} />
                   <Route path="/watchlist" element={<WatchlistPage />} />
-                  <Route path="/watchlist" element={<WatchlistPage />} />
                   <Route path="/compare" element={comparePage} />
                   <Route path="/ai-analysis" element={<AiAnalysisPage />} />
                   <Route path="/analysis-history" element={<AnalysisHistoryPage />} />

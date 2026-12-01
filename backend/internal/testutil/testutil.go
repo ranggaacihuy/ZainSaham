@@ -142,6 +142,7 @@ func StockWithMarketData(t testing.TB, db *gorm.DB, ticker string, days, news in
 			Content:     new(strings.Repeat(fmt.Sprintf("Isi <b>berita</b> %d. ", n), 60)),
 			Source:      new("Test"),
 			SourceURL:   fmt.Sprintf("https://example.test/%s/%d", ticker, n),
+			ImageURL:    new(fmt.Sprintf("https://example.test/%s/%d.jpg", ticker, n)),
 			PublishedAt: new(time.Now().UTC().AddDate(0, 0, -n)),
 		}
 		if err := db.Create(&item).Error; err != nil {

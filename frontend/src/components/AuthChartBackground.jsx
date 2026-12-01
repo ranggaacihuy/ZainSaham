@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 
 export default function AuthChartBackground({
-  accent = 'monochrome', // 'monochrome' | 'emerald'
+  accent = 'monochrome',
   compact = false,
   className = '',
 }) {
@@ -66,7 +66,6 @@ export default function AuthChartBackground({
     };
 
     const renderFrame = (now) => {
-      // Lewati render saat container sedang hidden (mobile vs desktop)
       if (width === 0 || height === 0) {
         if (!prefersReducedMotion) {
           animationFrameId = requestAnimationFrame(renderFrame);
@@ -83,7 +82,6 @@ export default function AuthChartBackground({
         candleTimer += dt * 1000;
         tickTimer += dt * 1000;
 
-        // Micro-tick candle aktif
         if (tickTimer >= TICK_INTERVAL) {
           tickTimer = 0;
           const nudge = (Math.random() - 0.47) * 2.4;
@@ -94,7 +92,6 @@ export default function AuthChartBackground({
         last.high = Math.max(last.high, last.open, last.close);
         last.low = Math.min(last.low, last.open, last.close);
 
-        // Tambah candle baru dan geser mulus ke kiri
         if (candleTimer >= NEW_CANDLE_INTERVAL) {
           candleTimer = 0;
           const nextOpen = last.close;
@@ -116,7 +113,6 @@ export default function AuthChartBackground({
         slideOffset += (0 - slideOffset) * Math.min(1, dt * 4.5);
       }
 
-      // Auto-scale sumbu Y
       const targetMin = Math.min(...candles.map((c) => c.low));
       const targetMax = Math.max(...candles.map((c) => c.high));
       viewMin += (targetMin - viewMin) * Math.min(1, dt * 2.5);
@@ -134,7 +130,6 @@ export default function AuthChartBackground({
 
       ctx.clearRect(0, 0, width, height);
 
-      // Grid halus
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.045)';
       ctx.lineWidth = 1;
       const gridSize = compact ? 36 : 48;
@@ -150,7 +145,6 @@ export default function AuthChartBackground({
       }
       ctx.stroke();
 
-      // Garis diagonal arsitektural tipis
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.03)';
       ctx.beginPath();
       ctx.moveTo(0, height * 0.78);
@@ -159,7 +153,6 @@ export default function AuthChartBackground({
       ctx.lineTo(width, height * 0.38);
       ctx.stroke();
 
-      // Garis EMA-6 + area glow
       const emaPoints = [];
       let ema = candles[0].close;
       const k = 2 / (6 + 1);
@@ -211,7 +204,6 @@ export default function AuthChartBackground({
         ctx.stroke();
       }
 
-      // Render Candlesticks
       candles.forEach((c, i) => {
         const x = rightAnchor - (candles.length - 1 - i) * CANDLE_STEP + slideOffset;
         if (x < -CANDLE_STEP || x > width + CANDLE_STEP) return;
@@ -260,7 +252,6 @@ export default function AuthChartBackground({
         ctx.strokeRect(x - CANDLE_WIDTH / 2, bodyTop, CANDLE_WIDTH, bodyHeight);
       });
 
-      // Garis harga aktif + pulse dot
       const activeX = rightAnchor + slideOffset;
       const activeY = priceToY(last.close);
 
@@ -316,7 +307,6 @@ export default function AuthChartBackground({
 
   return (
     <div className={`pointer-events-none absolute inset-0 overflow-hidden bg-obsidian ${className}`}>
-      {/* Ambient highlight lembut di kanan atas */}
       <div
         className="absolute inset-0"
         style={{
@@ -325,10 +315,8 @@ export default function AuthChartBackground({
         }}
       />
 
-      {/* Canvas Chart */}
       <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" />
 
-      {/* Vignette agar teks tetap tajam */}
       <div
         className="absolute inset-0"
         style={{

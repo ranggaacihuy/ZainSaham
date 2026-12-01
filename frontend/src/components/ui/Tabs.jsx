@@ -79,7 +79,6 @@ export function Tabs({ items, value, onChange, variant = 'underline', label, cla
         aria-label={label}
         className={`relative ${layout} rounded-lg border border-border bg-surface p-1 ${className}`}
       >
-        {/* Sliding Segmented Pill */}
         <span
           aria-hidden="true"
           className={`pointer-events-none absolute inset-y-1 left-0 rounded-md bg-accent ${
@@ -125,7 +124,6 @@ export function Tabs({ items, value, onChange, variant = 'underline', label, cla
       aria-label={label}
       className={`relative flex gap-1 overflow-x-auto border-b border-border ${className}`}
     >
-      {/* Sliding Underline Bar */}
       <span
         aria-hidden="true"
         className={`pointer-events-none absolute bottom-0 left-0 h-0.5 rounded-full bg-accent ${

@@ -25,6 +25,8 @@ export async function loadEquities(options) {
 }
 
 export async function getByTicker(ticker) {
+  const key = String(ticker || '').toUpperCase();
   await loadStocks();
-  return byTicker.get(String(ticker || '').toUpperCase()) ?? null;
+  if (!byTicker.has(key)) await loadStocks({ force: true });
+  return byTicker.get(key) ?? null;
 }

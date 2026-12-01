@@ -3,6 +3,8 @@ package market
 import (
 	"context"
 	"net/http"
+	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -33,37 +35,50 @@ const timeseriesFixture = `{"timeseries":{"result":[
 		{"asOfDate":"2025-12-31","periodType":"12M","reportedValue":{"raw":4000}}]}
 ],"error":null}}`
 
-const rssFixture = `<?xml version="1.0" encoding="UTF-8"?>
-<rss version="2.0"><channel>
+func bingFixture(base string) string {
+	link := func(path string) string {
+		return "http://www.bing.com/news/apiclick.aspx?ref=FexRss&amp;url=" + url.QueryEscape(base+path) + "&amp;mkt=id-id"
+	}
+
+	return `<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:News="https://www.bing.com:443/news/search?q=BBCA&amp;format=rss"><channel>
 	<item>
-		<title>BBCA buyback saham Rp5 triliun - Bloomberg Technoz</title>
-		<link>https://news.example/bbca-buyback</link>
+		<title>BBCA buyback saham Rp5 triliun</title>
+		<link>` + link("/bbca-buyback") + `</link>
+		<description>Bank Central Asia menyiapkan buyback saham Rp5 triliun tahun ini.</description>
 		<pubDate>Wed, 21 Oct 2026 07:00:00 GMT</pubDate>
-		<description>&lt;a href="https://x"&gt;BBCA buyback saham Rp5 triliun&lt;/a&gt;&amp;nbsp;&amp;nbsp;&lt;font&gt;Bloomberg Technoz&lt;/font&gt;</description>
-		<source url="https://bloombergtechnoz.com">Bloomberg Technoz</source>
+		<News:Source>Bloomberg Technoz</News:Source>
+		<News:Image>http://www.bing.com/th?id=ONUT.bbca&amp;pid=News</News:Image>
 	</item>
 	<item>
-		<title>Asing lepas BBCA saat IHSG menguat - Databoks</title>
-		<link>https://news.example/bbca-asing</link>
+		<title>Asing lepas BBCA saat IHSG menguat &amp;amp; rupiah melemah</title>
+		<link>` + link("/bbca-asing") + `</link>
+		<description>Net sell asing mencapai Rp1,6 triliun sepanjang pekan ini.</description>
 		<pubDate>Fri, 23 Oct 2026 05:43:22 GMT</pubDate>
-		<description>Asing lepas BBCA saat IHSG menguat. Net sell asing mencapai Rp1,6 triliun sepanjang pekan ini. Databoks</description>
-		<source url="https://databoks.katadata.co.id">Databoks</source>
+		<News:Source>Databoks</News:Source>
 	</item>
 	<item>
-		<title>IHSG ditutup menguat - Kontan</title>
-		<link>https://news.example/ihsg</link>
-		<pubDate>Fri, 23 Oct 2026 09:00:00 GMT</pubDate>
-		<description>IHSG ditutup menguat</description>
-		<source url="https://kontan.co.id">Kontan</source>
+		<title>BBCA dibahas di forum investor</title>
+		<link>` + link("/tanpa-gambar") + `</link>
+		<pubDate>Thu, 22 Oct 2026 05:00:00 GMT</pubDate>
+		<News:Source>Forum</News:Source>
 	</item>
 	<item>
-		<title>BBCA buyback saham Rp5 triliun - Bloomberg Technoz</title>
-		<link>https://news.example/bbca-buyback</link>
-		<pubDate>Wed, 21 Oct 2026 07:00:00 GMT</pubDate>
-		<description>duplikat</description>
-		<source url="https://bloombergtechnoz.com">Bloomberg Technoz</source>
+		<title>IHSG ditutup menguat, saham BBCAX dan bbca bergerak</title>
+		<link>` + link("/ihsg") + `</link>
+		<News:Source>Kontan</News:Source>
+	</item>
+	<item>
+		<title>BBCA buyback saham Rp5 triliun</title>
+		<link>` + link("/bbca-buyback") + `</link>
+		<News:Source>Bloomberg Technoz</News:Source>
+	</item>
+	<item>
+		<title>BBCA tautan berbahaya</title>
+		<link>http://www.bing.com/news/apiclick.aspx?url=javascript%3aalert(1)</link>
 	</item>
 </channel></rss>`
+}
 
 func TestParseFundamentalsBuildsPeriodsAndRatios(t *testing.T) {
 	rows, err := parseFundamentals("BBCA.JK", []byte(timeseriesFixture))
@@ -98,45 +113,57 @@ func periods(rows []models.StockFundamental) []string {
 	return labels
 }
 
-func TestParseNewsFiltersCleansAndSorts(t *testing.T) {
-	items, err := parseNews("BBCA", []byte(rssFixture), 20)
+func TestParseNewsReadsBingFeed(t *testing.T) {
+	items, err := parseNews("BBCA", 20, []byte(bingFixture("https://news.example")))
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if len(items) != 2 {
-		t.Fatalf("berita = %d, want 2 (tanpa berita tidak relevan dan duplikat)", len(items))
+	links := make([]string, len(items))
+	for i, item := range items {
+		links[i] = item.SourceURL
+	}
+	want := []string{"https://news.example/bbca-asing", "https://news.example/tanpa-gambar", "https://news.example/bbca-buyback"}
+	if !slices.Equal(links, want) {
+		t.Fatalf("link = %v, want %v", links, want)
 	}
 
 	latest := items[0]
-	if latest.Title != "Asing lepas BBCA saat IHSG menguat" || *latest.Source != "Databoks" {
+	if latest.Title != "Asing lepas BBCA saat IHSG menguat & rupiah melemah" || *latest.Source != "Databoks" || latest.ImageURL != nil {
 		t.Fatalf("berita terbaru = %+v", latest)
 	}
-	if latest.Content == nil || !strings.HasPrefix(*latest.Content, ". Net sell asing") && !strings.HasPrefix(*latest.Content, "Net sell asing") {
+	if latest.Content == nil || *latest.Content != "Net sell asing mencapai Rp1,6 triliun sepanjang pekan ini." {
 		t.Fatalf("isi = %v", latest.Content)
 	}
 	if latest.PublishedAt == nil || latest.PublishedAt.Format(time.RFC3339) != "2026-10-23T05:43:22Z" {
 		t.Fatalf("tanggal = %v", latest.PublishedAt)
 	}
-
 	if items[1].Content != nil {
-		t.Fatalf("isi yang hanya mengulang judul harus kosong: %q", *items[1].Content)
+		t.Fatalf("isi tanpa deskripsi harus kosong: %q", *items[1].Content)
+	}
+	if image := items[2].ImageURL; image == nil || *image != "https://www.bing.com/th?id=ONUT.bbca&pid=News" {
+		t.Fatalf("gambar Bing = %v", image)
 	}
 
-	limited, _ := parseNews("BBCA", []byte(rssFixture), 1)
-	if len(limited) != 1 {
+	if limited, _ := parseNews("BBCA", 1, []byte(bingFixture("https://news.example"))); len(limited) != 1 {
 		t.Fatalf("limit = %d", len(limited))
 	}
 }
 
 func TestSyncFundamentalsAndNewsAreIdempotent(t *testing.T) {
-	_, baseURL := newFakeYahoo(t, func(symbol string, w http.ResponseWriter, r *http.Request) {
+	fake, baseURL := newFakeYahoo(t, func(symbol string, w http.ResponseWriter, r *http.Request) {
 		switch {
 		case strings.HasPrefix(r.URL.Path, "/ws/fundamentals-timeseries/"):
 			_, _ = w.Write([]byte(timeseriesFixture))
-		case strings.HasPrefix(r.URL.Path, "/rss/search"):
+		case r.URL.Path == "/news/search":
 			w.Header().Set("Content-Type", "application/rss+xml")
-			_, _ = w.Write([]byte(rssFixture))
+			_, _ = w.Write([]byte(bingFixture("http://" + r.Host)))
+		case r.URL.Path == "/bbca-asing":
+			w.Header().Set("Content-Type", "text/html")
+			_, _ = w.Write([]byte(`<html><head><meta content="/img/asing.jpg" property="og:image"></head></html>`))
+		case r.URL.Path == "/tanpa-gambar":
+			w.Header().Set("Content-Type", "text/html")
+			_, _ = w.Write([]byte(`<html><head><title>Tanpa gambar</title></head></html>`))
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
@@ -144,12 +171,14 @@ func TestSyncFundamentalsAndNewsAreIdempotent(t *testing.T) {
 
 	service, db := newTestService(t, baseURL)
 	stock := createStock(t, db, "BBCA")
+	stock.CompanyName = "PT Bank Central Asia Tbk"
+	db.Save(stock)
 
 	for range 2 {
 		if count, err := service.SyncFundamentals(context.Background(), stock); err != nil || count != 3 {
 			t.Fatalf("fundamental = %d, err %v", count, err)
 		}
-		if count, err := service.SyncNews(context.Background(), stock); err != nil || count != 2 {
+		if count, err := service.SyncNews(context.Background(), stock); err != nil || count != 3 {
 			t.Fatalf("berita = %d, err %v", count, err)
 		}
 	}
@@ -157,8 +186,31 @@ func TestSyncFundamentalsAndNewsAreIdempotent(t *testing.T) {
 	var fundamentals, news int64
 	db.Model(&models.StockFundamental{}).Count(&fundamentals)
 	db.Model(&models.News{}).Count(&news)
-	if fundamentals != 3 || news != 2 {
+	if fundamentals != 3 || news != 3 {
 		t.Fatalf("tersimpan: %d fundamental, %d berita", fundamentals, news)
+	}
+
+	var asing models.News
+	db.Where("source_url = ?", baseURL+"/bbca-asing").First(&asing)
+	if want := "https://" + strings.TrimPrefix(baseURL, "http://") + "/img/asing.jpg"; asing.ImageURL == nil || *asing.ImageURL != want {
+		t.Fatalf("gambar og:image = %v, want %s", asing.ImageURL, want)
+	}
+
+	fake.mu.Lock()
+	pages := map[string]int{}
+	var queries []string
+	for _, request := range fake.requests {
+		pages[request]++
+		if search, err := url.Parse(request); err == nil && search.Path == "/news/search" {
+			queries = append(queries, search.Query().Get("q"))
+		}
+	}
+	fake.mu.Unlock()
+	if pages["/bbca-asing"] != 1 || pages["/tanpa-gambar"] != 1 || pages["/bbca-buyback"] != 0 {
+		t.Fatalf("halaman artikel yang diambil = %v", pages)
+	}
+	if want := []string{`"BBCA" saham`, `"BBCA" saham "Bank Central Asia"`}; len(queries) != 4 || !slices.Equal(queries[:2], want) {
+		t.Fatalf("pencarian = %q, want %q dua kali", queries, want)
 	}
 
 	var stored models.StockFundamental

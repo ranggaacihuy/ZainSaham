@@ -36,9 +36,7 @@ export function saveDrawings(ticker, items) {
     const key = `${STORAGE_PREFIX}${String(ticker).toUpperCase()}`;
     if (!items.length) localStorage.removeItem(key);
     else localStorage.setItem(key, JSON.stringify(items));
-  } catch {
-    // Abaikan jika storage penuh / private mode
-  }
+  } catch {}
 }
 
 function barKey(bar) {

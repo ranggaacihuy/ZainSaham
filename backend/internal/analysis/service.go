@@ -80,6 +80,7 @@ type IndicatorPoint struct {
 
 type FundamentalPoint struct {
 	Period           string   `json:"period"`
+	PeriodType       string   `json:"period_type"`
 	Revenue          *float64 `json:"revenue"`
 	NetIncome        *float64 `json:"net_income"`
 	TotalAssets      *float64 `json:"total_assets"`
@@ -195,13 +196,18 @@ func (s *Service) BuildContext(stock *models.Stock, analysisType string) (*Conte
 
 	if limit.fundamentals > 0 {
 		var rows []models.StockFundamental
-		if err := s.db.Where("stock_id = ?", stock.StockID).Order("period desc").Limit(limit.fundamentals).Find(&rows).Error; err != nil {
+		if err := s.db.Where("stock_id = ?", stock.StockID).Order("period desc").Find(&rows).Error; err != nil {
 			return nil, err
 		}
 
+		perType := map[string]int{}
 		for _, f := range rows {
+			perType[f.PeriodType]++
+			if perType[f.PeriodType] > limit.fundamentals {
+				continue
+			}
 			context.Fundamentals = append(context.Fundamentals, FundamentalPoint{
-				Period: f.Period, Revenue: f.Revenue, NetIncome: f.NetIncome, TotalAssets: f.TotalAssets,
+				Period: f.Period, PeriodType: f.PeriodType, Revenue: f.Revenue, NetIncome: f.NetIncome, TotalAssets: f.TotalAssets,
 				TotalLiabilities: f.TotalLiabilities, TotalEquity: f.TotalEquity, EPS: f.EPS,
 				ROEPct: f.ROE, ROAPct: f.ROA, DebtToEquity: f.DebtToEquity,
 			})
@@ -260,6 +266,7 @@ func (s *Service) Analyze(ctx context.Context, c *Context) (string, string, erro
 		"- Sebutkan angka dan tanggal penting dari data untuk mendukung setiap poin.",
 		"- Jangan memberi rekomendasi beli, jual, atau tahan, dan jangan menjanjikan keuntungan. Sampaikan skenario dan hal yang perlu dipantau.",
 		"- Selalu bahas risiko.",
+		"- Fundamental quarterly berisi angka satu kuartal, annual berisi angka setahun penuh. Jangan membandingkan keduanya secara langsung.",
 	}, "\n")
 
 	label, ok := labels[c.AnalysisType]

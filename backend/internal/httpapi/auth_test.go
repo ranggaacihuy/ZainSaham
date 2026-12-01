@@ -17,8 +17,8 @@ func TestRegisterCreatesUserAndToken(t *testing.T) {
 	res := e.call(http.MethodPost, "/api/register", "", map[string]any{
 		"name":                  "Budi",
 		"email":                 "Budi@Example.TEST",
-		"password":              "rahasia123",
-		"password_confirmation": "rahasia123",
+		"password":              "R4hasia!Kuat",
+		"password_confirmation": "R4hasia!Kuat",
 	}).assertStatus(http.StatusCreated).
 		assertPath("success", true).
 		assertPath("message", "Pendaftaran akun berhasil.").
@@ -55,8 +55,8 @@ func TestRegisterValidationMessages(t *testing.T) {
 	e.call(http.MethodPost, "/api/register", "", map[string]any{
 		"name":                  "Ada",
 		"email":                 "ADA@example.test",
-		"password":              "rahasia123",
-		"password_confirmation": "rahasia123",
+		"password":              "R4hasia!Kuat",
+		"password_confirmation": "R4hasia!Kuat",
 	}).assertStatus(http.StatusUnprocessableEntity).
 		assertPath("errors.email.0", "Email sudah terdaftar.")
 }
@@ -141,6 +141,7 @@ func TestPrivateEndpointsNeedLogin(t *testing.T) {
 		{http.MethodPost, "/api/ai-analysis"},
 		{http.MethodPost, "/api/ai-chat"},
 		{http.MethodGet, "/api/ai-chat/1/messages"},
+		{http.MethodGet, "/api/stocks/1/quote"},
 	} {
 		res := e.call(route.method, route.path, "", map[string]any{})
 		if res.status != http.StatusUnauthorized {

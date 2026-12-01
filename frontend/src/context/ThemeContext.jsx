@@ -8,9 +8,7 @@ function readInitialTheme() {
   try {
     const saved = window.localStorage.getItem(STORAGE_KEY);
     if (saved === 'dark' || saved === 'light') return saved;
-  } catch {
-    // Ignore storage access errors
-  }
+  } catch {}
   return 'light';
 }
 
@@ -26,9 +24,7 @@ export function ThemeProvider({ children }) {
     }
     try {
       window.localStorage.setItem(STORAGE_KEY, theme);
-    } catch {
-      // Ignore storage access errors
-    }
+    } catch {}
     window.dispatchEvent(new CustomEvent('zainsaham:theme-change', { detail: theme }));
   }, [theme]);
 

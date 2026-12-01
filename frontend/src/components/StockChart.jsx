@@ -155,19 +155,16 @@ export default function StockChart({ stockId, ticker = '', prices = [], index = 
     isIntradayRef.current = isIntraday;
   });
 
-  // Simpan otomatis ke localStorage setiap daftar coretan berubah
   useEffect(() => {
     saveDrawings(ticker, drawings);
   }, [ticker, drawings]);
 
-  // Ikuti perubahan tema agar warna garis/zone ikut ter-update
   useEffect(() => {
     const onTheme = () => setThemeTick((n) => n + 1);
     window.addEventListener('zainsaham:theme-change', onTheme);
     return () => window.removeEventListener('zainsaham:theme-change', onTheme);
   }, []);
 
-  // Tekan Escape untuk batal menggambar / kembali ke mode Geser
   useEffect(() => {
     const onKeyDown = (e) => {
       if (e.key !== 'Escape') return;
@@ -217,7 +214,6 @@ export default function StockChart({ stockId, ticker = '', prices = [], index = 
     }
   }, [apiRef, bars, interval, precision, isIntraday]);
 
-  // Sinkronisasi PriceLine (Garis S/R) dan DrawingPrimitive (Trendline & Area)
   useEffect(() => {
     const api = apiRef.current;
     if (!api) return;
@@ -227,9 +223,7 @@ export default function StockChart({ stockId, ticker = '', prices = [], index = 
       if (primitiveRef.current) {
         try {
           attachedSeriesRef.current.detachPrimitive(primitiveRef.current);
-        } catch {
-          // Abaikan jika chart sudah dibersihkan
-        }
+        } catch {}
       }
       priceLinesRef.current.forEach((pl) => {
         try {
@@ -276,7 +270,6 @@ export default function StockChart({ stockId, ticker = '', prices = [], index = 
     });
   }, [apiRef, drawings, bars, mode, precision, themeTick]);
 
-  // Listener klik & gerak kursor untuk menggambar
   useEffect(() => {
     const api = apiRef.current;
     if (!api) return undefined;
@@ -425,7 +418,6 @@ export default function StockChart({ stockId, ticker = '', prices = [], index = 
         <Tabs variant="segmented" size="sm" label="Jenis grafik" items={MODES} value={mode} onChange={setMode} />
       </div>
 
-      {/* Toolbar Coretan Support / Resistance */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-bg/40 px-4 py-2">
         <div className="flex flex-wrap items-center gap-1" role="toolbar" aria-label="Alat coret grafik">
           {TOOLS.map(({ value, label, icon: Icon }) => {

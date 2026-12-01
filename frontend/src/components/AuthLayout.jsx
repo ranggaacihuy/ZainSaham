@@ -7,7 +7,6 @@ const CURRENT_YEAR = new Date().getFullYear();
 export default function AuthLayout({ eyebrow, title, description, switchText, switchLabel, switchTo, children }) {
   return (
     <div className="min-h-screen bg-bg p-3 sm:p-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-4">
-      {/* Kolom form */}
       <div className="flex min-h-[calc(100vh-1.5rem)] flex-col rounded-images bg-surface px-6 py-6 shadow-subtle sm:min-h-[calc(100vh-2rem)] sm:px-10 sm:py-8 xl:px-16">
         <header className="flex items-center justify-between gap-4">
           <Link to="/login" aria-label="ZainSaham" className="rounded-buttons focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-iris">
@@ -23,7 +22,6 @@ export default function AuthLayout({ eyebrow, title, description, switchText, sw
           )}
         </header>
 
-        {/* Ilustrasi ringkas untuk layar kecil */}
         <div className="relative mt-6 h-36 overflow-hidden rounded-images bg-obsidian sm:h-44 lg:hidden" aria-hidden="true">
           <AuthChartBackground accent="monochrome" compact />
         </div>
@@ -58,7 +56,6 @@ export default function AuthLayout({ eyebrow, title, description, switchText, sw
         </footer>
       </div>
 
-      {/* Panel ilustrasi (desktop) */}
       <aside className="relative hidden overflow-hidden rounded-images bg-obsidian lg:block" aria-hidden="true">
         <AuthChartBackground accent="monochrome" />
         <div className="relative z-10 flex h-full flex-col items-center px-10 pt-20 text-center xl:pt-24">
