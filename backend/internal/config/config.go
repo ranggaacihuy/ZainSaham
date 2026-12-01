@@ -106,7 +106,7 @@ func Load() Config {
 			QuoteTTL: seconds("YAHOO_FINANCE_QUOTE_TTL", 15),
 		},
 		News: News{
-			BaseURL: str("NEWS_BASE_URL", "https://www.bing.com"),
+			BaseURL: "https://www.bing.com",
 			Limit:   integer("NEWS_LIMIT", 20),
 		},
 		Listings: Listings{

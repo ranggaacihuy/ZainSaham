@@ -13,15 +13,16 @@ const WEAK_PASSWORD_PATTERNS = [
 export function validatePassword(password = '') {
   const value = String(password);
   const length = Array.from(value).length;
+  const bytes = new TextEncoder().encode(value).length;
   const lower = value.toLowerCase();
 
-  const hasLength = length >= 8 && length <= 72;
-  const hasUpper = /[A-Z]/.test(value);
-  const hasLower = /[a-z]/.test(value);
-  const hasDigit = /[0-9]/.test(value);
-  const hasSymbol = /[^A-Za-z0-9\s]/.test(value);
-  const hasSpace = /\s/.test(value);
-  const hasRepeat = /(.)\1{3,}/.test(value);
+  const hasLength = length >= 8 && bytes <= 72;
+  const hasUpper = /\p{Lu}/u.test(value);
+  const hasLower = /\p{Ll}/u.test(value);
+  const hasDigit = /\p{Nd}/u.test(value);
+  const hasSymbol = /[\p{P}\p{S}]/u.test(value);
+  const hasSpace = /\s/u.test(value);
+  const hasRepeat = /(.)\1{3,}/u.test(value);
   const hasWeakPattern = WEAK_PASSWORD_PATTERNS.some((p) => lower.includes(p));
 
   const rules = [
@@ -50,8 +51,8 @@ export function validatePassword(password = '') {
   let errorMessage = '';
   if (length < 8) {
     errorMessage = 'Kata sandi minimal 8 karakter.';
-  } else if (length > 72) {
-    errorMessage = 'Kata sandi maksimal 72 karakter.';
+  } else if (bytes > 72) {
+    errorMessage = 'Kata sandi terlalu panjang.';
   } else if (hasSpace) {
     errorMessage = 'Kata sandi tidak boleh mengandung spasi.';
   } else if (hasRepeat) {

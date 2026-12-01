@@ -37,7 +37,8 @@ func NewServer(db *gorm.DB, cfg config.App, marketService *market.Service, analy
 func (s *Server) Router() *gin.Engine {
 	router := gin.New()
 	router.HandleMethodNotAllowed = true
-	_ = router.SetTrustedProxies(nil)
+	router.RemoteIPHeaders = []string{"X-Real-IP"}
+	_ = router.SetTrustedProxies([]string{"127.0.0.1", "::1", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"})
 
 	if gin.Mode() != gin.TestMode {
 		router.Use(gin.Logger())
@@ -65,7 +66,6 @@ func (s *Server) Router() *gin.Engine {
 	api.GET("/stocks/:stockId/indicators", s.stockIndicators)
 	api.GET("/stocks/:stockId/fundamentals", s.stockFundamentals)
 	api.GET("/stocks/:stockId/news", s.stockNews)
-	api.GET("/news", s.newsFeed)
 
 	private := api.Group("", s.requireAuth)
 	private.GET("/stocks/:stockId/quote", s.rateLimitIntraday, s.stockQuote)
@@ -81,7 +81,6 @@ func (s *Server) Router() *gin.Engine {
 	private.POST("/watchlists", s.addToWatchlist)
 	private.DELETE("/watchlists/:watchlistId", s.removeFromWatchlist)
 
-	private.GET("/stocks/:stockId/ai-analysis", s.listAnalyses)
 	private.POST("/ai-analysis", s.createAnalysis)
 
 	private.POST("/ai-chat", s.chat)

@@ -6,9 +6,11 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/ranggaacihuy/zainsaham/backend/internal/database"
 	"github.com/ranggaacihuy/zainsaham/backend/internal/models"
 )
 
@@ -62,6 +64,19 @@ func bingFixture(base string) string {
 		<link>` + link("/tanpa-gambar") + `</link>
 		<pubDate>Thu, 22 Oct 2026 05:00:00 GMT</pubDate>
 		<News:Source>Forum</News:Source>
+	</item>
+	<item>
+		<title>BBCA siapkan dividen interim</title>
+		<link>` + link("/gangguan") + `</link>
+		<description>Rencana dividen interim BBCA dibahas dalam paparan publik.</description>
+		<pubDate>Thu, 22 Oct 2026 09:00:00 GMT</pubDate>
+		<News:Source>Kontan</News:Source>
+	</item>
+	<item>
+		<title>Saham BBCA</title>
+		<link>` + link("/tag/saham-bbca") + `</link>
+		<pubDate>Fri, 23 Oct 2026 10:00:00 GMT</pubDate>
+		<News:Source>Liputan6</News:Source>
 	</item>
 	<item>
 		<title>IHSG ditutup menguat, saham BBCAX dan bbca bergerak</title>
@@ -123,7 +138,7 @@ func TestParseNewsReadsBingFeed(t *testing.T) {
 	for i, item := range items {
 		links[i] = item.SourceURL
 	}
-	want := []string{"https://news.example/bbca-asing", "https://news.example/tanpa-gambar", "https://news.example/bbca-buyback"}
+	want := []string{"https://news.example/bbca-asing", "https://news.example/gangguan", "https://news.example/tanpa-gambar", "https://news.example/bbca-buyback"}
 	if !slices.Equal(links, want) {
 		t.Fatalf("link = %v, want %v", links, want)
 	}
@@ -138,10 +153,10 @@ func TestParseNewsReadsBingFeed(t *testing.T) {
 	if latest.PublishedAt == nil || latest.PublishedAt.Format(time.RFC3339) != "2026-10-23T05:43:22Z" {
 		t.Fatalf("tanggal = %v", latest.PublishedAt)
 	}
-	if items[1].Content != nil {
-		t.Fatalf("isi tanpa deskripsi harus kosong: %q", *items[1].Content)
+	if items[2].Content != nil {
+		t.Fatalf("isi tanpa deskripsi harus kosong: %q", *items[2].Content)
 	}
-	if image := items[2].ImageURL; image == nil || *image != "https://www.bing.com/th?id=ONUT.bbca&pid=News" {
+	if image := items[3].ImageURL; image == nil || *image != "https://www.bing.com/th?id=ONUT.bbca&pid=News" {
 		t.Fatalf("gambar Bing = %v", image)
 	}
 
@@ -151,16 +166,28 @@ func TestParseNewsReadsBingFeed(t *testing.T) {
 }
 
 func TestSyncFundamentalsAndNewsAreIdempotent(t *testing.T) {
+	var searches, outages atomic.Int32
 	fake, baseURL := newFakeYahoo(t, func(symbol string, w http.ResponseWriter, r *http.Request) {
 		switch {
 		case strings.HasPrefix(r.URL.Path, "/ws/fundamentals-timeseries/"):
 			_, _ = w.Write([]byte(timeseriesFixture))
 		case r.URL.Path == "/news/search":
+			if searches.Add(1) == 1 {
+				w.WriteHeader(http.StatusTooManyRequests)
+				return
+			}
 			w.Header().Set("Content-Type", "application/rss+xml")
 			_, _ = w.Write([]byte(bingFixture("http://" + r.Host)))
 		case r.URL.Path == "/bbca-asing":
 			w.Header().Set("Content-Type", "text/html")
 			_, _ = w.Write([]byte(`<html><head><meta content="/img/asing.jpg" property="og:image"></head></html>`))
+		case r.URL.Path == "/gangguan":
+			if outages.Add(1) == 1 {
+				w.WriteHeader(http.StatusServiceUnavailable)
+				return
+			}
+			w.Header().Set("Content-Type", "text/html")
+			_, _ = w.Write([]byte(`<html><head><meta property="og:image" content="/img/gangguan.jpg"></head></html>`))
 		case r.URL.Path == "/tanpa-gambar":
 			w.Header().Set("Content-Type", "text/html")
 			_, _ = w.Write([]byte(`<html><head><title>Tanpa gambar</title></head></html>`))
@@ -171,14 +198,14 @@ func TestSyncFundamentalsAndNewsAreIdempotent(t *testing.T) {
 
 	service, db := newTestService(t, baseURL)
 	stock := createStock(t, db, "BBCA")
-	stock.CompanyName = "PT Bank Central Asia Tbk"
+	stock.CompanyName = "Perusahaan Perseroan (Persero) PT Bank Central Asia Tbk"
 	db.Save(stock)
 
 	for range 2 {
 		if count, err := service.SyncFundamentals(context.Background(), stock); err != nil || count != 3 {
 			t.Fatalf("fundamental = %d, err %v", count, err)
 		}
-		if count, err := service.SyncNews(context.Background(), stock); err != nil || count != 3 {
+		if count, err := service.SyncNews(context.Background(), stock); err != nil || count != 4 {
 			t.Fatalf("berita = %d, err %v", count, err)
 		}
 	}
@@ -186,14 +213,24 @@ func TestSyncFundamentalsAndNewsAreIdempotent(t *testing.T) {
 	var fundamentals, news int64
 	db.Model(&models.StockFundamental{}).Count(&fundamentals)
 	db.Model(&models.News{}).Count(&news)
-	if fundamentals != 3 || news != 3 {
+	if fundamentals != 3 || news != 4 {
 		t.Fatalf("tersimpan: %d fundamental, %d berita", fundamentals, news)
 	}
 
-	var asing models.News
-	db.Where("source_url = ?", baseURL+"/bbca-asing").First(&asing)
-	if want := "https://" + strings.TrimPrefix(baseURL, "http://") + "/img/asing.jpg"; asing.ImageURL == nil || *asing.ImageURL != want {
-		t.Fatalf("gambar og:image = %v, want %s", asing.ImageURL, want)
+	images := map[string]string{}
+	var rows []models.News
+	db.Find(&rows)
+	for _, row := range rows {
+		if row.ImageURL != nil {
+			images[strings.TrimPrefix(row.SourceURL, baseURL)] = *row.ImageURL
+		}
+	}
+	host := "https://" + strings.TrimPrefix(baseURL, "http://")
+	if images["/bbca-asing"] != host+"/img/asing.jpg" || images["/gangguan"] != host+"/img/gangguan.jpg" {
+		t.Fatalf("gambar og:image = %v", images)
+	}
+	if image, checked := images["/tanpa-gambar"]; !checked || image != "" {
+		t.Fatalf("halaman tanpa og:image harus tersimpan sebagai string kosong: %v", images)
 	}
 
 	fake.mu.Lock()
@@ -206,11 +243,12 @@ func TestSyncFundamentalsAndNewsAreIdempotent(t *testing.T) {
 		}
 	}
 	fake.mu.Unlock()
-	if pages["/bbca-asing"] != 1 || pages["/tanpa-gambar"] != 1 || pages["/bbca-buyback"] != 0 {
+	if pages["/bbca-asing"] != 1 || pages["/tanpa-gambar"] != 1 || pages["/gangguan"] != 2 || pages["/bbca-buyback"] != 0 {
 		t.Fatalf("halaman artikel yang diambil = %v", pages)
 	}
-	if want := []string{`"BBCA" saham`, `"BBCA" saham "Bank Central Asia"`}; len(queries) != 4 || !slices.Equal(queries[:2], want) {
-		t.Fatalf("pencarian = %q, want %q dua kali", queries, want)
+	first, second := `"BBCA" saham`, `"BBCA" saham Bank Central Asia`
+	if want := []string{first, first, second, first, second}; !slices.Equal(queries, want) {
+		t.Fatalf("pencarian = %q, want %q", queries, want)
 	}
 
 	var stored models.StockFundamental
@@ -248,5 +286,39 @@ func TestSummariesComputeChangeSparklineAndRSI(t *testing.T) {
 
 	if _, exists := summaries[empty.StockID]; exists {
 		t.Fatal("saham tanpa harga tidak boleh punya ringkasan")
+	}
+}
+
+func TestPublicAddressRejectsInternalHosts(t *testing.T) {
+	for address, allowed := range map[string]bool{
+		"127.0.0.1:80":       false,
+		"10.0.0.5:443":       false,
+		"172.18.0.2:8000":    false,
+		"192.168.1.10:80":    false,
+		"169.254.169.254:80": false,
+		"[::1]:443":          false,
+		"93.184.216.34:443":  true,
+	} {
+		if err := publicAddress("tcp", address, nil); (err == nil) != allowed {
+			t.Errorf("%s: err = %v", address, err)
+		}
+	}
+}
+
+func TestMigrateRemovesInvalidNewsLinks(t *testing.T) {
+	_, db := newTestService(t, "http://127.0.0.1:1")
+	stock := createStock(t, db, "BBCA")
+	db.Create(&models.News{StockID: stock.StockID, Title: "Lama", SourceURL: "https://news.google.com/rss/articles/lama"})
+	db.Create(&models.News{StockID: stock.StockID, Title: "Tag", SourceURL: "https://news.example/tag/saham-bbca"})
+	db.Create(&models.News{StockID: stock.StockID, Title: "Baru", SourceURL: "https://news.example/baru"})
+
+	if err := database.Migrate(db); err != nil {
+		t.Fatal(err)
+	}
+
+	var links []string
+	db.Model(&models.News{}).Pluck("source_url", &links)
+	if !slices.Equal(links, []string{"https://news.example/baru"}) {
+		t.Fatalf("berita tersisa = %v", links)
 	}
 }

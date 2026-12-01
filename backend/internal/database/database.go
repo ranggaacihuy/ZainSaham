@@ -67,6 +67,10 @@ func Migrate(db *gorm.DB) error {
 		return fmt.Errorf("gagal migrasi database: %w", err)
 	}
 
+	if err := db.Where("source_url LIKE ? OR source_url LIKE ?", "https://news.google.com/%", "%/tag/%").Delete(&models.News{}).Error; err != nil {
+		return fmt.Errorf("gagal menghapus berita lama yang tidak valid: %w", err)
+	}
+
 	return nil
 }
 

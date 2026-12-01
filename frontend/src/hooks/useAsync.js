@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-export function useAsync(fn, deps = [], { enabled = true } = {}) {
+export default function useAsync(fn, deps = [], { enabled = true } = {}) {
   const key = JSON.stringify(deps);
   const [state, setState] = useState({ key, enabled, data: undefined, error: null, loading: enabled });
   const callId = useRef(0);
@@ -52,5 +52,3 @@ export function useAsync(fn, deps = [], { enabled = true } = {}) {
 
   return { data: state.data, error: state.error, loading: state.loading, reload, setData };
 }
-
-export default useAsync;

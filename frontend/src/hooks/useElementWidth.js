@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-export function useElementWidth(initial = 640) {
+export default function useElementWidth(initial = 640) {
   const ref = useRef(null);
   const [width, setWidth] = useState(initial);
 
@@ -20,5 +20,3 @@ export function useElementWidth(initial = 640) {
 
   return [ref, width];
 }
-
-export default useElementWidth;

@@ -3,15 +3,18 @@ package market
 import (
 	"context"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"html"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"regexp"
 	"sort"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/ranggaacihuy/zainsaham/backend/internal/config"
@@ -22,20 +25,36 @@ var (
 	htmlTag      = regexp.MustCompile(`<[^>]*>`)
 	imageMeta    = regexp.MustCompile(`(?i)<meta[^>]+(?:property|name)=["'](?:og:image|twitter:image)["'][^>]*>`)
 	contentAttr  = regexp.MustCompile(`(?i)content=["']([^"']+)["']`)
-	companyNoise = regexp.MustCompile(`(?i)^PT\.?\s+|\s*\(persero\)|\s+tbk\.?$`)
+	companyNoise = regexp.MustCompile(`(?i)\bperusahaan perseroan\b|\(persero\)|\bpt\b\.?|\btbk\b\.?`)
 )
 
+type statusError int
+
+func (e statusError) Error() string { return fmt.Sprintf("HTTP %d", int(e)) }
+
+func retryable(err error) bool {
+	var status statusError
+	return !errors.As(err, &status) || status == http.StatusTooManyRequests || status >= http.StatusInternalServerError
+}
+
 type NewsFeed struct {
-	baseURL string
-	limit   int
-	http    *http.Client
+	baseURL     string
+	limit       int
+	http        *http.Client
+	pages       *http.Client
+	retryDelays []time.Duration
 }
 
 func NewNewsFeed(cfg config.News) *NewsFeed {
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.DialContext = (&net.Dialer{Timeout: 10 * time.Second, Control: publicAddress}).DialContext
+
 	return &NewsFeed{
-		baseURL: strings.TrimRight(cfg.BaseURL, "/"),
-		limit:   max(1, cfg.Limit),
-		http:    &http.Client{Timeout: 20 * time.Second},
+		baseURL:     strings.TrimRight(cfg.BaseURL, "/"),
+		limit:       max(1, cfg.Limit),
+		http:        &http.Client{Timeout: 20 * time.Second},
+		pages:       &http.Client{Timeout: 20 * time.Second, Transport: transport},
+		retryDelays: []time.Duration{2 * time.Second, 5 * time.Second},
 	}
 }
 
@@ -47,12 +66,12 @@ func (n *NewsFeed) Fetch(ctx context.Context, ticker, company string) ([]models.
 	}
 
 	items, err := parseNews(ticker, n.limit, raw)
-	company = strings.TrimSpace(companyNoise.ReplaceAllString(company, ""))
+	company = strings.Join(strings.Fields(companyNoise.ReplaceAllString(company, " ")), " ")
 	if err != nil || len(items) >= n.limit/2 || company == "" {
 		return items, err
 	}
 
-	more, err := n.search(ctx, fmt.Sprintf(`"%s" saham "%s"`, ticker, company))
+	more, err := n.search(ctx, fmt.Sprintf(`"%s" saham %s`, ticker, company))
 	if err != nil {
 		return items, nil
 	}
@@ -67,50 +86,77 @@ func (n *NewsFeed) ArticleImage(ctx context.Context, pageURL string) *string {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 
-	raw, page, err := n.get(ctx, pageURL, 256<<10)
+	raw, page, err := get(ctx, n.pages, pageURL, 256<<10)
 	if err != nil {
-		return nil
+		if retryable(err) {
+			return nil
+		}
+		return new("")
 	}
 
-	match := contentAttr.FindSubmatch(imageMeta.Find(raw))
-	if match == nil {
-		return nil
+	if match := contentAttr.FindSubmatch(imageMeta.Find(raw)); match != nil {
+		if image := imageURL(page, string(match[1])); image != nil {
+			return image
+		}
 	}
 
-	return imageURL(page, string(match[1]))
+	return new("")
 }
 
 func (n *NewsFeed) search(ctx context.Context, query string) ([]byte, error) {
-	raw, _, err := n.get(ctx, n.baseURL+"/news/search?"+url.Values{
+	endpoint := n.baseURL + "/news/search?" + url.Values{
 		"q":       {query},
 		"format":  {"rss"},
 		"setlang": {"id"},
 		"cc":      {"ID"},
 		"count":   {strconv.Itoa(n.limit)},
-	}.Encode(), 10<<20)
+	}.Encode()
 
-	return raw, err
+	for attempt := 0; ; attempt++ {
+		raw, _, err := get(ctx, n.http, endpoint, 10<<20)
+		if err == nil || !retryable(err) || attempt >= len(n.retryDelays) {
+			return raw, err
+		}
+
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(n.retryDelays[attempt]):
+		}
+	}
 }
 
-func (n *NewsFeed) get(ctx context.Context, target string, limit int64) ([]byte, *url.URL, error) {
+func get(ctx context.Context, client *http.Client, target string, limit int64) ([]byte, *url.URL, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 	if err != nil {
 		return nil, nil, err
 	}
 	req.Header.Set("User-Agent", "Mozilla/5.0 (ZainSaham)")
 
-	resp, err := n.http.Do(req)
+	resp, err := client.Do(req)
 	if err != nil {
 		return nil, nil, err
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode >= http.StatusBadRequest {
-		return nil, nil, fmt.Errorf("HTTP %d", resp.StatusCode)
+		return nil, nil, statusError(resp.StatusCode)
 	}
 
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, limit))
 	return raw, resp.Request.URL, err
+}
+
+func publicAddress(_, address string, _ syscall.RawConn) error {
+	host, _, err := net.SplitHostPort(address)
+	if err != nil {
+		return err
+	}
+	if ip := net.ParseIP(host); ip == nil || !ip.IsGlobalUnicast() || ip.IsPrivate() {
+		return fmt.Errorf("alamat %s tidak boleh diakses", host)
+	}
+
+	return nil
 }
 
 func parseNews(ticker string, limit int, feeds ...[]byte) ([]models.News, error) {
@@ -141,7 +187,7 @@ func parseNews(ticker string, limit int, feeds ...[]byte) ([]models.News, error)
 			link := articleURL(item.Link)
 			description := cleanText(item.Description)
 
-			if title == "" || link == "" || seen[link] || !tickerWord.MatchString(title+" "+description) {
+			if title == "" || link == "" || seen[link] || strings.Contains(link, "/tag/") || !tickerWord.MatchString(title+" "+description) {
 				continue
 			}
 

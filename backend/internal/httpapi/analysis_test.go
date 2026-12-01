@@ -162,23 +162,3 @@ func TestReanalysisAddsResultToSameSession(t *testing.T) {
 		t.Fatalf("sesi = %d, analisis = %d", sessions, analyses)
 	}
 }
-
-func TestAnalysisIndexOnlyReturnsOwnAnalyses(t *testing.T) {
-	f := newAnalysisFixture(t)
-	f.gemini.set(geminiReply("Analisis."))
-
-	other := testutil.User(t, f.db, "lain@example.test")
-	otherToken := testutil.Token(t, f.db, other)
-
-	f.analyze("teknikal", nil).assertStatus(http.StatusCreated)
-	f.call(http.MethodPost, "/api/ai-analysis", otherToken, map[string]any{
-		"user_id": other.UserID, "stock_id": f.stock.StockID, "analysis_type": "teknikal",
-	}).assertStatus(http.StatusCreated)
-
-	f.call(http.MethodGet, "/api/stocks/"+itoa(f.stock.StockID)+"/ai-analysis", f.token, nil).
-		assertStatus(http.StatusOK).
-		assertCount("data", 1).
-		assertPath("data.0.session.user_id", f.user.UserID).
-		assertPath("data.0.model_name", "gemini-test").
-		assertMissing("data.0.context_data")
-}

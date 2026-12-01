@@ -1,7 +1,7 @@
 import axios from 'axios';
 import config from '../config';
 
-export class ApiError extends Error {
+class ApiError extends Error {
   constructor({ status = 0, message, fieldErrors = {} }) {
     super(message);
     this.name = 'ApiError';
@@ -78,7 +78,7 @@ function toApiError(error) {
   });
 }
 
-export const api = axios.create({
+const api = axios.create({
   baseURL: config.apiBaseUrl,
   timeout: config.timeout,
   headers: {

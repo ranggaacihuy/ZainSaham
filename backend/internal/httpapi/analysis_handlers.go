@@ -21,30 +21,6 @@ type analysisRequest struct {
 	SessionID    *uint  `json:"session_id"`
 }
 
-func (s *Server) listAnalyses(c *gin.Context) {
-	stockID, valid := idParam(c, "stockId", stockNotFound)
-	if !valid {
-		return
-	}
-
-	sessions := s.db.Model(&models.AnalysisSession{}).
-		Select("session_id").
-		Where("stock_id = ? AND user_id = ?", stockID, currentUser(c).UserID)
-
-	items := []models.AiAnalysis{}
-	if err := s.db.Select("ai_analysis_id", "session_id", "model_name", "result", "created_at").
-		Where("session_id IN (?)", sessions).
-		Preload("Session").
-		Order("created_at desc").
-		Order("ai_analysis_id desc").
-		Find(&items).Error; err != nil {
-		serverError(c, err)
-		return
-	}
-
-	ok(c, items)
-}
-
 func (s *Server) createAnalysis(c *gin.Context) {
 	var req analysisRequest
 	if !bind(c, &req) || !ownsUserID(c, req.UserID) {

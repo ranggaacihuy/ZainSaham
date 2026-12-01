@@ -4,6 +4,7 @@ import { Badge } from './ui';
 import MarkdownText from './MarkdownText';
 import StockLogo from './StockLogo';
 import { analysisTypeLabel } from '../api/ai';
+import { copyText } from '../lib/clipboard';
 import { dateTime } from '../lib/format';
 
 function estimateReadMinutes(text) {
@@ -32,7 +33,7 @@ export default function AnalysisResult({ analysis, ticker, companyName }) {
     const header = [ticker, companyName, `Analisis ${typeLabel}`].filter(Boolean).join(' · ');
     const payload = header ? `${header}\n\n${reportText}` : reportText;
     try {
-      await navigator.clipboard.writeText(payload);
+      await copyText(payload);
       setCopied(true);
       clearTimeout(timerRef.current);
       timerRef.current = setTimeout(() => setCopied(false), 1800);

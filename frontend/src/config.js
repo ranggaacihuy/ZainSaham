@@ -1,4 +1,4 @@
-export const config = {
+const config = {
   apiBaseUrl: '/api',
   timeout: 15000,
   aiTimeout: 70000,

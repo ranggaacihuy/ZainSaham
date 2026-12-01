@@ -14,11 +14,9 @@ import (
 )
 
 const (
-	stockNotFound   = "Saham tidak ditemukan."
-	defaultPerPage  = 20
-	maxPerPage      = 100
-	defaultNewsSize = 10
-	maxNewsSize     = 50
+	stockNotFound  = "Saham tidak ditemukan."
+	defaultPerPage = 20
+	maxPerPage     = 100
 )
 
 var rangeMonths = map[string]int{
@@ -245,34 +243,7 @@ func (s *Server) stockNews(c *gin.Context) {
 	}
 
 	rows := []models.News{}
-	if err := s.db.Where("stock_id = ? AND image_url IS NOT NULL", id).Order("published_at desc").Limit(50).Find(&rows).Error; err != nil {
-		serverError(c, err)
-		return
-	}
-
-	ok(c, rows)
-}
-
-func (s *Server) newsFeed(c *gin.Context) {
-	limit := min(maxNewsSize, max(1, queryInt(c, "limit", defaultNewsSize)))
-
-	query := s.db.Preload("Stock").Where("image_url IS NOT NULL").Order("published_at desc").Limit(limit)
-
-	if raw := strings.TrimSpace(c.Query("stock_ids")); raw != "" {
-		var ids []uint
-		for part := range strings.SplitSeq(raw, ",") {
-			id, err := strconv.ParseUint(strings.TrimSpace(part), 10, 64)
-			if err != nil || id == 0 {
-				validationError(c, "stock_ids", "Daftar saham tidak valid.")
-				return
-			}
-			ids = append(ids, uint(id))
-		}
-		query = query.Where("stock_id IN ?", ids)
-	}
-
-	rows := []models.News{}
-	if err := query.Find(&rows).Error; err != nil {
+	if err := s.db.Where("stock_id = ?", id).Order("published_at desc").Limit(50).Find(&rows).Error; err != nil {
 		serverError(c, err)
 		return
 	}

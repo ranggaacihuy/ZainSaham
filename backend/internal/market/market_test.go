@@ -145,6 +145,8 @@ func newTestService(t *testing.T, baseURL string) (*Service, *gorm.DB) {
 
 	service := NewService(db, config.Yahoo{BaseURL: baseURL, Suffix: ".JK", Timeout: 5 * time.Second, QuoteTTL: 15 * time.Second}, config.News{BaseURL: baseURL, Limit: 20})
 	service.yahoo.retryDelays = []time.Duration{10 * time.Millisecond}
+	service.news.retryDelays = []time.Duration{10 * time.Millisecond}
+	service.news.pages = &http.Client{Timeout: 5 * time.Second}
 
 	return service, db
 }

@@ -63,7 +63,8 @@ func (s *Server) login(c *gin.Context) {
 	}
 
 	email := strings.ToLower(strings.TrimSpace(req.Email))
-	if !s.loginLimiter.allow("login:"+email, time.Now()) {
+	key, now := "login:"+c.ClientIP()+":"+email, time.Now()
+	if s.loginLimiter.blocked(key, now) {
 		fail(c, http.StatusTooManyRequests, "Terlalu banyak percobaan masuk. Coba lagi dalam 15 menit.")
 		return
 	}
@@ -71,9 +72,11 @@ func (s *Server) login(c *gin.Context) {
 	var user models.User
 	err := s.db.Where("email = ?", email).First(&user).Error
 	if err != nil || !auth.CheckPassword(user.PasswordHash, req.Password) {
+		s.loginLimiter.allow(key, now)
 		fail(c, http.StatusUnauthorized, "Email atau kata sandi salah.")
 		return
 	}
+	s.loginLimiter.reset(key)
 
 	token, err := auth.IssueToken(s.db, &user)
 	if err != nil {

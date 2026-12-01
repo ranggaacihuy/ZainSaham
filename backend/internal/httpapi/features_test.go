@@ -1,7 +1,6 @@
 package httpapi_test
 
 import (
-	"fmt"
 	"net/http"
 	"testing"
 	"time"
@@ -67,31 +66,6 @@ func TestFundamentalsIncludePeriodType(t *testing.T) {
 			t.Fatalf("period_type tahunan = %v", row["period_type"])
 		}
 	}
-}
-
-func TestNewsFeedAcrossStocks(t *testing.T) {
-	e := newEnv(t)
-	bbca := testutil.StockWithMarketData(t, e.db, "BBCA", 5, 3)
-	tlkm := testutil.StockWithMarketData(t, e.db, "TLKM", 5, 2)
-
-	feed := e.call(http.MethodGet, "/api/news?limit=4", "", nil).
-		assertStatus(http.StatusOK).
-		assertCount("data", 4)
-
-	for i := range 3 {
-		current := feed.get(fmt.Sprintf("data.%d.published_at", i)).(string)
-		next := feed.get(fmt.Sprintf("data.%d.published_at", i+1)).(string)
-		if current < next || feed.get(fmt.Sprintf("data.%d.stock.ticker", i)) == nil {
-			t.Fatalf("feed harus urut terbaru dan memuat saham: %s", feed.raw)
-		}
-	}
-
-	e.call(http.MethodGet, fmt.Sprintf("/api/news?stock_ids=%d", tlkm.StockID), "", nil).
-		assertCount("data", 2).
-		assertPath("data.0.stock_id", tlkm.StockID)
-
-	e.call(http.MethodGet, fmt.Sprintf("/api/news?stock_ids=%d,abc", bbca.StockID), "", nil).
-		assertStatus(http.StatusUnprocessableEntity)
 }
 
 func TestWatchlistAndDashboardIncludeSummaries(t *testing.T) {

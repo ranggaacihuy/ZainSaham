@@ -1,11 +1,6 @@
 import { useState } from 'react';
 
 const SIZE_MAP = {
-  xs: {
-    box: 'h-4 w-4 rounded-[4px] p-[1.5px]',
-    fallback: 'h-4 w-4 rounded-[4px] text-[9px]',
-    flag: 'h-4 w-4 rounded-full',
-  },
   sm: {
     box: 'h-5 w-5 rounded-[5px] p-[1.5px]',
     fallback: 'h-5 w-5 rounded-[5px] text-[10px]',

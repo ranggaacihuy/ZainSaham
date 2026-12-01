@@ -407,7 +407,7 @@ func (s *Service) SyncNews(ctx context.Context, stock *models.Stock) (int, error
 	}
 
 	var stored []models.News
-	if err := s.db.Select("source_url", "image_url").Where("stock_id = ? AND source_url IN ?", stock.StockID, links).Find(&stored).Error; err != nil {
+	if err := s.db.Select("source_url", "image_url").Where("stock_id = ? AND source_url IN ? AND image_url IS NOT NULL", stock.StockID, links).Find(&stored).Error; err != nil {
 		return 0, fmt.Errorf("gagal membaca berita %s: %w", stock.Ticker, err)
 	}
 	checked := make(map[string]*string, len(stored))

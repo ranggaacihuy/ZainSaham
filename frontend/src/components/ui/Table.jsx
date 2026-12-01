@@ -27,7 +27,7 @@ export function Tr({ children, className = '', onClick, ...props }) {
   );
 }
 
-const alignClass = { left: 'text-left', right: 'text-right', center: 'text-center' };
+const alignClass = { left: 'text-left', right: 'text-right' };
 
 export function Th({ children, align = 'left', className = '', ...props }) {
   return (

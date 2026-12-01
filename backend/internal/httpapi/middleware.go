@@ -24,6 +24,7 @@ type rateLimiter struct {
 	limit      int
 	window     time.Duration
 	maxBuckets int
+	nextSweep  time.Time
 }
 
 func newRateLimiter(limit int, window time.Duration) *rateLimiter {
@@ -39,12 +40,16 @@ func (rl *rateLimiter) allow(key string, now time.Time) bool {
 	rl.mu.Lock()
 	defer rl.mu.Unlock()
 
-	if len(rl.buckets) >= rl.maxBuckets {
+	if len(rl.buckets) >= rl.maxBuckets && !now.Before(rl.nextSweep) {
 		for k, b := range rl.buckets {
 			if !now.Before(b.reset) {
 				delete(rl.buckets, k)
 			}
 		}
+		rl.nextSweep = now.Add(time.Minute)
+	}
+	if len(rl.buckets) >= rl.maxBuckets {
+		clear(rl.buckets)
 	}
 
 	b, ok := rl.buckets[key]
@@ -60,6 +65,21 @@ func (rl *rateLimiter) allow(key string, now time.Time) bool {
 	b.count++
 	rl.buckets[key] = b
 	return true
+}
+
+func (rl *rateLimiter) blocked(key string, now time.Time) bool {
+	rl.mu.Lock()
+	defer rl.mu.Unlock()
+
+	b, ok := rl.buckets[key]
+	return ok && now.Before(b.reset) && b.count >= rl.limit
+}
+
+func (rl *rateLimiter) reset(key string) {
+	rl.mu.Lock()
+	defer rl.mu.Unlock()
+
+	delete(rl.buckets, key)
 }
 
 func (s *Server) rateLimitIntraday(c *gin.Context) {

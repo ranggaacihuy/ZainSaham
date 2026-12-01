@@ -25,7 +25,6 @@ type PersonalAccessToken struct {
 	TokenableID   uint   `gorm:"not null;index:idx_tokenable"`
 	Name          string `gorm:"type:text;not null"`
 	Token         string `gorm:"size:64;not null;uniqueIndex"`
-	Abilities     *string
 	LastUsedAt    *time.Time
 	ExpiresAt     *time.Time `gorm:"index"`
 	CreatedAt     time.Time

@@ -35,20 +35,28 @@ func moverTickers(r *response, group string) string {
 	return fmt.Sprint(tickers)
 }
 
-func TestLoginIsLimitedPerEmail(t *testing.T) {
+func TestLoginLimitsOnlyFailedAttempts(t *testing.T) {
 	e := newEnv(t)
 	testutil.User(t, e.db, "budi@example.test")
 	testutil.User(t, e.db, "sari@example.test")
-
-	for range 10 {
-		e.call(http.MethodPost, "/api/login", "", map[string]any{"email": "budi@example.test", "password": "salah"}).
-			assertStatus(http.StatusUnauthorized)
+	login := func(email, password string) *response {
+		return e.call(http.MethodPost, "/api/login", "", map[string]any{"email": email, "password": password})
 	}
 
-	e.call(http.MethodPost, "/api/login", "", map[string]any{"email": "budi@example.test", "password": "rahasia123"}).
-		assertStatus(http.StatusTooManyRequests)
-	e.call(http.MethodPost, "/api/login", "", map[string]any{"email": "sari@example.test", "password": "rahasia123"}).
-		assertStatus(http.StatusOK)
+	for range 12 {
+		login("sari@example.test", "rahasia123").assertStatus(http.StatusOK)
+	}
+
+	for range 9 {
+		login("budi@example.test", "salah").assertStatus(http.StatusUnauthorized)
+	}
+	login("budi@example.test", "rahasia123").assertStatus(http.StatusOK)
+
+	for range 10 {
+		login("budi@example.test", "salah").assertStatus(http.StatusUnauthorized)
+	}
+	login("budi@example.test", "rahasia123").assertStatus(http.StatusTooManyRequests)
+	login("sari@example.test", "rahasia123").assertStatus(http.StatusOK)
 }
 
 func TestPasswordChangeEndsOtherSessions(t *testing.T) {
@@ -170,35 +178,20 @@ func TestAnalysisContextKeepsQuarterlyAndAnnualApart(t *testing.T) {
 	}
 }
 
-func TestDashboardNewsSkipsDuplicateAndImagelessArticles(t *testing.T) {
+func TestDashboardNewsSkipsSameArticleForSeveralStocks(t *testing.T) {
 	e := newEnv(t)
 	user := testutil.User(t, e.db, "budi@example.test")
 	token := testutil.Token(t, e.db, user)
-	image := new("https://media.example/foto.jpg")
 
 	for i, ticker := range []string{"BREN", "CUAN"} {
 		stock := testutil.Stock(t, e.db, ticker)
 		e.db.Create(&models.Watchlist{UserID: user.UserID, StockID: stock.StockID})
-		e.db.Create(&models.News{StockID: stock.StockID, Title: ticker + " tanpa gambar", SourceURL: fmt.Sprintf("https://media.example/polos-%d", i), PublishedAt: new(time.Now().UTC().Add(time.Hour))})
-		e.db.Create(&models.News{StockID: stock.StockID, Title: "BREN dan CUAN naik", SourceURL: "https://media.example/sama", ImageURL: image, PublishedAt: new(time.Now().UTC())})
-		e.db.Create(&models.News{StockID: stock.StockID, Title: ticker + " lainnya", SourceURL: fmt.Sprintf("https://media.example/%d", i), ImageURL: image, PublishedAt: new(time.Now().UTC().Add(-time.Hour))})
+		e.db.Create(&models.News{StockID: stock.StockID, Title: "BREN dan CUAN naik", SourceURL: "https://media.example/sama", PublishedAt: new(time.Now().UTC())})
+		e.db.Create(&models.News{StockID: stock.StockID, Title: ticker + " lainnya", SourceURL: fmt.Sprintf("https://media.example/%d", i), PublishedAt: new(time.Now().UTC().Add(-time.Hour))})
 	}
 
 	e.call(http.MethodGet, "/api/dashboard", token, nil).
 		assertStatus(http.StatusOK).
 		assertCount("data.news", 3).
 		assertPath("data.news.0.source_url", "https://media.example/sama")
-}
-
-func TestNewsWithoutImageIsHidden(t *testing.T) {
-	e := newEnv(t)
-	stock := testutil.StockWithMarketData(t, e.db, "BBCA", 5, 2)
-	e.db.Create(&models.News{StockID: stock.StockID, Title: "BBCA tanpa gambar", SourceURL: "https://media.example/polos", PublishedAt: new(time.Now().UTC())})
-
-	e.call(http.MethodGet, fmt.Sprintf("/api/stocks/%d/news", stock.StockID), "", nil).
-		assertStatus(http.StatusOK).
-		assertCount("data", 2)
-	e.call(http.MethodGet, "/api/news", "", nil).
-		assertStatus(http.StatusOK).
-		assertCount("data", 2)
 }

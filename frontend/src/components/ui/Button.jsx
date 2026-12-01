@@ -9,7 +9,6 @@ const variants = {
   primary:
     'bg-accent text-accent-ink hover:bg-accent-hover disabled:border disabled:border-border disabled:bg-surface-2 disabled:text-text-muted disabled:opacity-100',
   secondary: 'border border-border bg-surface text-text hover:border-border-strong hover:bg-surface-2',
-  outline: 'border border-border-strong bg-transparent text-text hover:bg-surface-2',
   ghost: 'text-text-muted hover:bg-surface-2 hover:text-text',
   danger: 'border border-down/40 bg-down/10 text-down hover:bg-down/15',
 };
@@ -18,7 +17,6 @@ const sizes = {
   sm: 'h-8 px-3.5 text-xs',
   md: 'h-9 px-4 text-sm',
   lg: 'h-11 rounded-large-buttons px-6 text-sm',
-  icon: 'h-8 w-8 text-sm',
 };
 
 export const Button = forwardRef(function Button(

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Copy } from 'lucide-react';
+import { copyText } from '../lib/clipboard';
 
 export default function CopyReplyButton({ text }) {
   const [copied, setCopied] = useState(false);
@@ -9,7 +10,7 @@ export default function CopyReplyButton({ text }) {
 
   const handleCopy = async () => {
     try {
-      await navigator.clipboard.writeText(text);
+      await copyText(text);
       setCopied(true);
       clearTimeout(timerRef.current);
       timerRef.current = setTimeout(() => setCopied(false), 1800);

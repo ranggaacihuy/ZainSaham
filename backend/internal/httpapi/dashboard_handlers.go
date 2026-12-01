@@ -47,7 +47,7 @@ func (s *Server) dashboard(c *gin.Context) {
 	if len(stockIDs) > 0 {
 		var rows []models.News
 		if err := s.db.Preload("Stock").
-			Where("stock_id IN ? AND image_url IS NOT NULL", stockIDs).
+			Where("stock_id IN ?", stockIDs).
 			Order("published_at desc").
 			Limit(dashboardNews * len(stockIDs)).
 			Find(&rows).Error; err != nil {

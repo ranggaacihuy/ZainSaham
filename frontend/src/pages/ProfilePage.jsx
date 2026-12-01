@@ -6,6 +6,7 @@ import { displayName, useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { fieldError } from '../api/client';
 import { validatePassword } from '../components/PasswordStrength';
+import { copyText } from '../lib/clipboard';
 import { date } from '../lib/format';
 
 function initials(name) {
@@ -40,7 +41,7 @@ function CopyIdBadge({ userId }) {
   const handleCopy = async () => {
     if (userId === undefined || userId === null) return;
     try {
-      await navigator.clipboard.writeText(String(userId));
+      await copyText(String(userId));
       setCopied(true);
       clearTimeout(timerRef.current);
       timerRef.current = setTimeout(() => setCopied(false), 1800);

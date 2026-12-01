@@ -406,7 +406,7 @@ export default function AiAnalysisPage() {
   const [analysisType, setAnalysisType] = useState('combined');
   const [run, setRun] = useState({ status: 'idle', result: null, error: null, ticker: null });
   const runIdRef = useRef(0);
-  const chatKeyOf = (stockId) => `${user.user_id}:${stockId}`;
+  const chatKeyOf = (stockId) => `${user?.user_id}:${stockId}`;
   const [chatKey, setChatKey] = useState(0);
   const [stockFlash, setStockFlash] = useState(false);
 

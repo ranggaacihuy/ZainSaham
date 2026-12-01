@@ -137,7 +137,6 @@ func TestPrivateEndpointsNeedLogin(t *testing.T) {
 		{http.MethodGet, "/api/users/1/watchlist"},
 		{http.MethodPost, "/api/watchlists"},
 		{http.MethodDelete, "/api/watchlists/1"},
-		{http.MethodGet, "/api/stocks/1/ai-analysis"},
 		{http.MethodPost, "/api/ai-analysis"},
 		{http.MethodPost, "/api/ai-chat"},
 		{http.MethodGet, "/api/ai-chat/1/messages"},
