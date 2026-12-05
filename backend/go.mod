@@ -1,4 +1,4 @@
-module github.com/ranggaacihuy/zainsaham/backend
+module zainsaham
 
 go 1.26.3
 

@@ -24,15 +24,9 @@ import StockLogo from '../components/StockLogo';
 import useAsync from '../hooks/useAsync';
 import useDebounce from '../hooks/useDebounce';
 import { searchStocks } from '../api/stocks';
-import { idr, number, toneOf } from '../lib/format';
+import { idr, number, toneBar, toneOf } from '../lib/format';
 
 const PAGE_SIZE = 20;
-
-const toneBar = {
-  up: 'bg-up',
-  down: 'bg-down',
-  neutral: 'bg-border-strong',
-};
 
 export default function StockListPage() {
   const navigate = useNavigate();
@@ -261,7 +255,7 @@ export default function StockListPage() {
                           {idr(stock.summary?.close)}
                         </Td>
                         <Td num className="h-16 px-5 sm:px-6">
-                          <Change pctValue={stock.summary?.change_pct} pill />
+                          <Change pctValue={stock.summary?.change_pct} />
                         </Td>
                         <Td align="right" className="h-16 px-4 sm:px-5">
                           <WatchlistButton stock={stock} compact />

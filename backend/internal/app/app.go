@@ -1,13 +1,20 @@
 package app
 
 import (
-	"github.com/ranggaacihuy/zainsaham/backend/internal/analysis"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/config"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/database"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/gemini"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/httpapi"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/market"
+	"context"
+	"fmt"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"syscall"
+
 	"gorm.io/gorm"
+	"zainsaham/internal/analysis"
+	"zainsaham/internal/config"
+	"zainsaham/internal/database"
+	"zainsaham/internal/gemini"
+	"zainsaham/internal/httpapi"
+	"zainsaham/internal/market"
 )
 
 type App struct {
@@ -40,5 +47,20 @@ func (a *App) Server() *httpapi.Server {
 func (a *App) Close() {
 	if sqlDB, err := a.DB.DB(); err == nil {
 		_ = sqlDB.Close()
+	}
+}
+
+func Run(run func(ctx context.Context, application *App) error) {
+	application, err := New(config.Load())
+	if err == nil {
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		err = run(ctx, application)
+		stop()
+		application.Close()
+	}
+
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "%s: %v\n", filepath.Base(os.Args[0]), err)
+		os.Exit(1)
 	}
 }

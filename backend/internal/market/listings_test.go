@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ranggaacihuy/zainsaham/backend/internal/config"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/models"
+	"zainsaham/internal/config"
+	"zainsaham/internal/models"
 )
 
 const scannerFixture = `{"totalCount":5,"data":[

@@ -8,9 +8,9 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/gemini"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/models"
 	"gorm.io/gorm"
+	"zainsaham/internal/gemini"
+	"zainsaham/internal/models"
 )
 
 const chatHistoryLimit = 20

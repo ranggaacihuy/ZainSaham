@@ -17,8 +17,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/ranggaacihuy/zainsaham/backend/internal/config"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/models"
+	"zainsaham/internal/config"
+	"zainsaham/internal/models"
 )
 
 var (

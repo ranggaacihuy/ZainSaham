@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ranggaacihuy/zainsaham/backend/internal/models"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/testutil"
+	"zainsaham/internal/models"
+	"zainsaham/internal/testutil"
 )
 
 func putCloses(t *testing.T, e *env, ticker string, closes map[int]float64) *models.Stock {
@@ -37,31 +37,31 @@ func moverTickers(r *response, group string) string {
 
 func TestLoginLimitsOnlyFailedAttempts(t *testing.T) {
 	e := newEnv(t)
-	testutil.User(t, e.db, "budi@example.test")
-	testutil.User(t, e.db, "sari@example.test")
+	testutil.User(t, e.db, "pengguna@example.test")
+	testutil.User(t, e.db, "kedua@example.test")
 	login := func(email, password string) *response {
 		return e.call(http.MethodPost, "/api/login", "", map[string]any{"email": email, "password": password})
 	}
 
 	for range 12 {
-		login("sari@example.test", "rahasia123").assertStatus(http.StatusOK)
+		login("kedua@example.test", "rahasia123").assertStatus(http.StatusOK)
 	}
 
 	for range 9 {
-		login("budi@example.test", "salah").assertStatus(http.StatusUnauthorized)
+		login("pengguna@example.test", "salah").assertStatus(http.StatusUnauthorized)
 	}
-	login("budi@example.test", "rahasia123").assertStatus(http.StatusOK)
+	login("pengguna@example.test", "rahasia123").assertStatus(http.StatusOK)
 
 	for range 10 {
-		login("budi@example.test", "salah").assertStatus(http.StatusUnauthorized)
+		login("pengguna@example.test", "salah").assertStatus(http.StatusUnauthorized)
 	}
-	login("budi@example.test", "rahasia123").assertStatus(http.StatusTooManyRequests)
-	login("sari@example.test", "rahasia123").assertStatus(http.StatusOK)
+	login("pengguna@example.test", "rahasia123").assertStatus(http.StatusTooManyRequests)
+	login("kedua@example.test", "rahasia123").assertStatus(http.StatusOK)
 }
 
 func TestPasswordChangeEndsOtherSessions(t *testing.T) {
 	e := newEnv(t)
-	user := testutil.User(t, e.db, "budi@example.test")
+	user := testutil.User(t, e.db, "pengguna@example.test")
 	current := testutil.Token(t, e.db, user)
 	other := testutil.Token(t, e.db, user)
 
@@ -72,7 +72,7 @@ func TestPasswordChangeEndsOtherSessions(t *testing.T) {
 	}
 
 	e.call(http.MethodPut, "/api/profile", current, map[string]any{
-		"name": "Budi", "email": "budi@example.test", "current_password": "rahasia123",
+		"name": "Pengguna Uji", "email": "pengguna@example.test", "current_password": "rahasia123",
 		"password": "S4ndiBaru!", "password_confirmation": "S4ndiBaru!",
 	}).assertStatus(http.StatusOK)
 
@@ -100,7 +100,7 @@ func TestStockSearchTreatsWildcardsLiterally(t *testing.T) {
 
 func TestMoversSkipStocksWithOutdatedPrices(t *testing.T) {
 	e := newEnv(t)
-	token := testutil.Token(t, e.db, testutil.User(t, e.db, "budi@example.test"))
+	token := testutil.Token(t, e.db, testutil.User(t, e.db, "pengguna@example.test"))
 
 	putCloses(t, e, "UPPP", map[int]float64{1: 1000, 0: 1030})
 	putCloses(t, e, "FRSH", map[int]float64{1: 1000, 0: 1010})
@@ -119,7 +119,7 @@ func TestMoversSkipStocksWithOutdatedPrices(t *testing.T) {
 
 func TestMoversUseDateReachedByMostStocks(t *testing.T) {
 	e := newEnv(t)
-	token := testutil.Token(t, e.db, testutil.User(t, e.db, "budi@example.test"))
+	token := testutil.Token(t, e.db, testutil.User(t, e.db, "pengguna@example.test"))
 	yesterday := models.NewDate(time.Now().UTC().AddDate(0, 0, -1)).String()
 
 	putCloses(t, e, "EARL", map[int]float64{2: 1000, 1: 1100, 0: 990})
@@ -137,7 +137,7 @@ func TestMoversUseDateReachedByMostStocks(t *testing.T) {
 
 func TestWatchlistStatsUseMoversDate(t *testing.T) {
 	e := newEnv(t)
-	user := testutil.User(t, e.db, "budi@example.test")
+	user := testutil.User(t, e.db, "pengguna@example.test")
 	token := testutil.Token(t, e.db, user)
 
 	for ticker, closes := range map[string]map[int]float64{
@@ -180,7 +180,7 @@ func TestAnalysisContextKeepsQuarterlyAndAnnualApart(t *testing.T) {
 
 func TestDashboardNewsSkipsSameArticleForSeveralStocks(t *testing.T) {
 	e := newEnv(t)
-	user := testutil.User(t, e.db, "budi@example.test")
+	user := testutil.User(t, e.db, "pengguna@example.test")
 	token := testutil.Token(t, e.db, user)
 
 	for i, ticker := range []string{"BREN", "CUAN"} {

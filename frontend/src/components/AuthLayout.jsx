@@ -23,7 +23,7 @@ export default function AuthLayout({ eyebrow, title, description, switchText, sw
         </header>
 
         <div className="relative mt-6 h-36 overflow-hidden rounded-images bg-obsidian sm:h-44 lg:hidden" aria-hidden="true">
-          <AuthChartBackground accent="monochrome" compact />
+          <AuthChartBackground compact />
         </div>
 
         <main className="mx-auto flex w-full max-w-100 flex-1 flex-col justify-center py-10 lg:py-16">
@@ -57,7 +57,7 @@ export default function AuthLayout({ eyebrow, title, description, switchText, sw
       </div>
 
       <aside className="relative hidden overflow-hidden rounded-images bg-obsidian lg:block" aria-hidden="true">
-        <AuthChartBackground accent="monochrome" />
+        <AuthChartBackground />
         <div className="relative z-10 flex h-full flex-col items-center px-10 pt-20 text-center xl:pt-24">
           <span className="inline-flex h-7 items-center rounded-badges border border-pure/20 bg-obsidian/80 px-3 text-micro font-medium text-pure backdrop-blur-sm">
             Saham Bursa Efek Indonesia

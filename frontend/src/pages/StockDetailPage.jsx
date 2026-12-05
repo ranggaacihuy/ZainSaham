@@ -15,7 +15,7 @@ import useLiveQuote from '../hooks/useLiveQuote';
 import { getByTicker, loadStocks } from '../lib/stocksStore';
 import { getFundamentals, getIndicators, getNews, getPrices } from '../api/stocks';
 import { classifyPeriods, describeIndicators, summarizePrices } from '../lib/market';
-import { compact, date, dateTime, idr, number, pct, signed, toneOf } from '../lib/format';
+import { compact, date, dateTime, idr, number, pct, signed, toneOf, toneText } from '../lib/format';
 
 const TABS = [
   { value: 'grafik', label: 'Grafik' },
@@ -27,8 +27,6 @@ const TABS = [
 const INDEX_TABS = TABS.slice(0, 2);
 
 const isIndex = (stock) => stock?.kind === 'index';
-
-const toneText = { up: 'text-up', down: 'text-down', neutral: 'text-text-muted' };
 
 function mergePrice(list, price) {
   if (!Array.isArray(list) || !price?.price_date || price.close_price === null) return list;

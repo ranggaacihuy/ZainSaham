@@ -180,14 +180,13 @@ function AnalysisLoadingState({ ticker, analysisType }) {
   ];
 
   useEffect(() => {
-    setStepIndex(0);
     const t1 = setTimeout(() => setStepIndex(1), 2400);
     const t2 = setTimeout(() => setStepIndex(2), 6200);
     return () => {
       clearTimeout(t1);
       clearTimeout(t2);
     };
-  }, [ticker, analysisType]);
+  }, []);
 
   return (
     <Card className="animate-fade-up min-h-[540px]">
@@ -514,7 +513,7 @@ export default function AiAnalysisPage() {
       </div>
     );
   } else if (run.status === 'running') {
-    right = <AnalysisLoadingState ticker={stock.ticker} analysisType={analysisType} />;
+    right = <AnalysisLoadingState key={`${stock.ticker}-${analysisType}`} ticker={stock.ticker} analysisType={analysisType} />;
   } else if (run.status === 'error') {
     right = (
       <Card className="animate-fade-up flex min-h-[540px] items-center justify-center">

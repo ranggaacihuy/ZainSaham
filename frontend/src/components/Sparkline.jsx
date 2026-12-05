@@ -3,7 +3,6 @@ export default function Sparkline({
   width = 96,
   height = 28,
   strokeWidth = 1.5,
-  showArea = false,
   className = '',
 }) {
   const points = values.filter((v) => typeof v === 'number' && Number.isFinite(v));
@@ -31,7 +30,7 @@ export default function Sparkline({
       className={`${rising ? 'text-up' : 'text-down'} ${className}`}
       aria-hidden="true"
     >
-      {showArea && <polygon points={areaCoords} fill="currentColor" fillOpacity="0.08" />}
+      <polygon points={areaCoords} fill="currentColor" fillOpacity="0.08" />
       <polyline
         points={coords}
         fill="none"

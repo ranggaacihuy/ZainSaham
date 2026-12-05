@@ -13,10 +13,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ranggaacihuy/zainsaham/backend/internal/config"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/database"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/models"
 	"gorm.io/gorm"
+	"zainsaham/internal/config"
+	"zainsaham/internal/database"
+	"zainsaham/internal/models"
 )
 
 type chartDay struct {

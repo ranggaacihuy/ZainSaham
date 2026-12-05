@@ -7,20 +7,7 @@ import { useToast } from '../context/ToastContext';
 import { fieldError } from '../api/client';
 import { validatePassword } from '../components/PasswordStrength';
 import { copyText } from '../lib/clipboard';
-import { date } from '../lib/format';
-
-function initials(name) {
-  const parts = String(name || '')
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
-  if (!parts.length) return 'U';
-  return parts
-    .slice(0, 2)
-    .map((part) => part[0])
-    .join('')
-    .toUpperCase();
-}
+import { date, initials } from '../lib/format';
 
 function FormError({ error }) {
   if (!error || Object.keys(error.fieldErrors || {}).length > 0) return null;
@@ -77,11 +64,13 @@ function ProfileForm({ user, onSave }) {
   const [saving, setSaving] = useState(false);
   const [justSaved, setJustSaved] = useState(false);
   const savedTimerRef = useRef(null);
+  const [syncedUser, setSyncedUser] = useState(user);
 
-  useEffect(() => {
+  if (syncedUser?.name !== user?.name || syncedUser?.email !== user?.email) {
+    setSyncedUser(user);
     setName(user?.name || '');
     setEmail(user?.email || '');
-  }, [user?.name, user?.email]);
+  }
 
   useEffect(() => () => clearTimeout(savedTimerRef.current), []);
 

@@ -24,8 +24,8 @@ export function EmptyState({ message, action, className = '' }) {
   );
 }
 
-export function ErrorState({ error, message, onRetry, className = '', compact = false }) {
-  const text = message || error?.message || 'Gagal memuat data.';
+export function ErrorState({ error, onRetry, className = '', compact = false }) {
+  const text = error?.message || 'Gagal memuat data.';
   if (compact) {
     return (
       <div role="alert" className={`flex flex-wrap items-center gap-3 text-sm ${className}`}>

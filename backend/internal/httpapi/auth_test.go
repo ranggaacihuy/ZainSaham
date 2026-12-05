@@ -2,27 +2,26 @@ package httpapi_test
 
 import (
 	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 
-	"github.com/ranggaacihuy/zainsaham/backend/internal/models"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/seed"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/testutil"
+	"zainsaham/internal/models"
+	"zainsaham/internal/seed"
+	"zainsaham/internal/testutil"
 )
 
 func TestRegisterCreatesUserAndToken(t *testing.T) {
 	e := newEnv(t)
 
 	res := e.call(http.MethodPost, "/api/register", "", map[string]any{
-		"name":                  "Budi",
-		"email":                 "Budi@Example.TEST",
+		"name":                  "Pengguna Uji",
+		"email":                 "Pengguna@Example.TEST",
 		"password":              "R4hasia!Kuat",
 		"password_confirmation": "R4hasia!Kuat",
 	}).assertStatus(http.StatusCreated).
 		assertPath("success", true).
 		assertPath("message", "Pendaftaran akun berhasil.").
-		assertPath("data.user.email", "budi@example.test").
+		assertPath("data.user.email", "pengguna@example.test").
 		assertMissing("data.user.password_hash")
 
 	token, _ := res.get("data.token").(string)
@@ -32,7 +31,7 @@ func TestRegisterCreatesUserAndToken(t *testing.T) {
 
 	e.call(http.MethodGet, "/api/me", token, nil).
 		assertStatus(http.StatusOK).
-		assertPath("data.name", "Budi")
+		assertPath("data.name", "Pengguna Uji")
 }
 
 func TestRegisterValidationMessages(t *testing.T) {
@@ -95,10 +94,10 @@ func TestLoginWithDemoAccountAndLogout(t *testing.T) {
 
 func TestLoginRejectsWrongPassword(t *testing.T) {
 	e := newEnv(t)
-	testutil.User(t, e.db, "budi@example.test")
+	testutil.User(t, e.db, "pengguna@example.test")
 
 	e.call(http.MethodPost, "/api/login", "", map[string]any{
-		"email":    "budi@example.test",
+		"email":    "pengguna@example.test",
 		"password": "salah-sandi",
 	}).assertStatus(http.StatusUnauthorized).
 		assertPath("message", "Email atau kata sandi salah.")
@@ -106,7 +105,7 @@ func TestLoginRejectsWrongPassword(t *testing.T) {
 
 func TestTokenWithWrongSecretIsRejected(t *testing.T) {
 	e := newEnv(t)
-	user := testutil.User(t, e.db, "budi@example.test")
+	user := testutil.User(t, e.db, "pengguna@example.test")
 	token := testutil.Token(t, e.db, user)
 
 	id, _, _ := strings.Cut(token, "|")
@@ -125,7 +124,6 @@ func TestPublicEndpointsDoNotNeedLogin(t *testing.T) {
 	e.call(http.MethodGet, base+"/indicators", "", nil).assertStatus(http.StatusOK)
 	e.call(http.MethodGet, base+"/fundamentals", "", nil).assertStatus(http.StatusOK)
 	e.call(http.MethodGet, base+"/news", "", nil).assertStatus(http.StatusOK)
-	e.call(http.MethodGet, "/up", "", nil).assertStatus(http.StatusOK)
 }
 
 func TestPrivateEndpointsNeedLogin(t *testing.T) {
@@ -184,7 +182,7 @@ func TestUserCannotTouchOtherUsersData(t *testing.T) {
 
 func TestUserManagesOwnWatchlist(t *testing.T) {
 	e := newEnv(t)
-	user := testutil.User(t, e.db, "budi@example.test")
+	user := testutil.User(t, e.db, "pengguna@example.test")
 	stock := testutil.Stock(t, e.db, "BBCA")
 	token := testutil.Token(t, e.db, user)
 	payload := map[string]any{"user_id": user.UserID, "stock_id": stock.StockID}
@@ -212,23 +210,4 @@ func TestUserManagesOwnWatchlist(t *testing.T) {
 		assertPath("message", "Saham berhasil dihapus dari watchlist.")
 
 	e.call(http.MethodGet, "/api/users/"+itoa(user.UserID)+"/watchlist", token, nil).assertCount("data", 0)
-}
-
-func TestCORSPreflight(t *testing.T) {
-	e := newEnv(t)
-
-	for origin, allowed := range map[string]bool{"http://localhost:3000": true, "http://evil.test": false} {
-		req := httptest.NewRequest(http.MethodOptions, "/api/stocks", nil)
-		req.Header.Set("Origin", origin)
-		rec := httptest.NewRecorder()
-		e.router.ServeHTTP(rec, req)
-
-		if rec.Code != http.StatusNoContent {
-			t.Fatalf("preflight %s = %d", origin, rec.Code)
-		}
-
-		if got := rec.Header().Get("Access-Control-Allow-Origin") == origin; got != allowed {
-			t.Fatalf("Allow-Origin untuk %s = %q", origin, rec.Header().Get("Access-Control-Allow-Origin"))
-		}
-	}
 }

@@ -1,9 +1,5 @@
-export function TableWrap({ children, className = '', maxHeight }) {
-  return (
-    <div className={`overflow-x-auto ${maxHeight ? 'overflow-y-auto' : ''} ${className}`} style={maxHeight ? { maxHeight } : undefined}>
-      {children}
-    </div>
-  );
+export function TableWrap({ children, className = '' }) {
+  return <div className={`overflow-x-auto ${className}`}>{children}</div>;
 }
 
 export function Table({ children, className = '' }) {

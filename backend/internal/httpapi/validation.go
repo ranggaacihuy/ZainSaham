@@ -33,7 +33,6 @@ var (
 	}
 	weakPasswordPatterns = []string{
 		"123456",
-		"12345678",
 		"password",
 		"qwerty",
 		"admin123",
@@ -101,7 +100,7 @@ func validateStrongPassword(password string) error {
 	}
 
 	if !hasUpper || !hasLower || !hasDigit || !hasSymbol {
-		return errors.New("Kata sandi harus mengandung huruf besar, huruf kecil, angka, dan simbol (contoh: R4ngga17!).")
+		return errors.New("Kata sandi harus mengandung huruf besar, huruf kecil, angka, dan simbol.")
 	}
 
 	lower := strings.ToLower(password)
@@ -144,11 +143,7 @@ func bind(c *gin.Context, target any) bool {
 		errs[typeErr.Field] = []string{label(typeErr.Field) + " tidak valid."}
 	}
 
-	c.AbortWithStatusJSON(http.StatusUnprocessableEntity, gin.H{
-		"success": false,
-		"message": "Data yang dikirim tidak valid.",
-		"errors":  errs,
-	})
+	invalid(c, errs)
 
 	return false
 }
@@ -168,10 +163,14 @@ func trimStrings(target any) {
 }
 
 func validationError(c *gin.Context, field, message string) {
+	invalid(c, map[string][]string{field: {message}})
+}
+
+func invalid(c *gin.Context, errs map[string][]string) {
 	c.AbortWithStatusJSON(http.StatusUnprocessableEntity, gin.H{
 		"success": false,
 		"message": "Data yang dikirim tidak valid.",
-		"errors":  map[string][]string{field: {message}},
+		"errors":  errs,
 	})
 }
 
@@ -202,10 +201,9 @@ func validationMessage(fieldErr validator.FieldError) (string, string) {
 				return field, err.Error()
 			}
 		}
-		return field, "Kata sandi harus mengandung huruf besar, huruf kecil, angka, dan simbol (contoh: R4ngga17!)."
-	default:
-		return field, name + " tidak valid."
 	}
+
+	return field, name + " tidak valid."
 }
 
 func label(field string) string {

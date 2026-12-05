@@ -2,15 +2,14 @@ package httpapi
 
 import (
 	"net/http"
-	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/auth"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/models"
+	"zainsaham/internal/auth"
+	"zainsaham/internal/models"
 )
 
 type rateBucket struct {
@@ -141,25 +140,4 @@ func ownsUserID(c *gin.Context, userID uint) bool {
 	}
 
 	return true
-}
-
-func cors(origins []string) gin.HandlerFunc {
-	return func(c *gin.Context) {
-		origin := c.GetHeader("Origin")
-
-		if origin != "" && (slices.Contains(origins, "*") || slices.Contains(origins, origin)) {
-			header := c.Writer.Header()
-			header.Set("Access-Control-Allow-Origin", origin)
-			header.Set("Access-Control-Allow-Headers", "Authorization, Content-Type, Accept")
-			header.Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
-			header.Add("Vary", "Origin")
-		}
-
-		if c.Request.Method == http.MethodOptions {
-			c.AbortWithStatus(http.StatusNoContent)
-			return
-		}
-
-		c.Next()
-	}
 }

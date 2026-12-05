@@ -10,15 +10,20 @@ import {
   Trophy,
   X,
 } from 'lucide-react';
-import { compareStocks, getIntradayPrices, getStocks } from '../api/stocks';
+import { compareStocks, getIntradayPrices } from '../api/stocks';
 import CompareChart from '../components/CompareChart';
 import IntervalDropdown from '../components/IntervalDropdown';
 import StockLogo from '../components/StockLogo';
 import StockSelectDropdown from '../components/StockSelectDropdown';
 import { Tabs } from '../components/ui';
-import { getIntervalMeta } from '../lib/market';
+import useAsync from '../hooks/useAsync';
+import { compact, idr, idrCompact, number, pct, ratio } from '../lib/format';
+import { aggregateByInterval, getIntervalMeta } from '../lib/market';
+import { loadStocks } from '../lib/stocksStore';
 
 const MAX_SLOTS = 3;
+const NO_ITEMS = [];
+const NO_MAP = {};
 const SERIES_COLORS = ['#6366f1', '#10b981', '#f59e0b'];
 
 const CHART_TYPE_TABS = [
@@ -39,95 +44,9 @@ const DEFAULT_PRESETS = [
 ];
 
 function getRangeForInterval(interval) {
-  const lower = String(interval || '1d').toLowerCase();
-  if (lower === '1w' || lower === '1wk') return '1T';
-  if (lower === '1mo' || lower === '1mth' || interval === '1M' || interval === '1B') return '5T';
+  if (interval === '1w') return '1T';
+  if (interval === '1mo') return '5T';
   return '3B';
-}
-
-function formatCurrency(value, currency = 'IDR') {
-  if (value === null || value === undefined || !Number.isFinite(value)) return '—';
-  const prefix = currency === 'USD' ? '$' : 'Rp ';
-  const maxFrac = currency === 'USD' ? 2 : 0;
-  return `${prefix}${new Intl.NumberFormat('id-ID', { maximumFractionDigits: maxFrac }).format(value)}`;
-}
-
-function formatCompactMoney(value, currency = 'IDR') {
-  if (value === null || value === undefined || !Number.isFinite(value)) return '—';
-  const abs = Math.abs(value);
-  const sign = value < 0 ? '-' : '';
-  const prefix = currency === 'USD' ? '$' : 'Rp ';
-
-  if (abs >= 1e12) return `${sign}${prefix}${(abs / 1e12).toFixed(2)} T`;
-  if (abs >= 1e9) return `${sign}${prefix}${(abs / 1e9).toFixed(2)} M`;
-  if (abs >= 1e6) return `${sign}${prefix}${(abs / 1e6).toFixed(2)} Jt`;
-  return `${sign}${prefix}${new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(abs)}`;
-}
-
-function formatVolume(value) {
-  if (value === null || value === undefined || !Number.isFinite(value)) return '—';
-  const abs = Math.abs(value);
-  if (abs >= 1e9) return `${(value / 1e9).toFixed(2)} M`;
-  if (abs >= 1e6) return `${(value / 1e6).toFixed(2)} Jt`;
-  if (abs >= 1e3) return `${(value / 1e3).toFixed(1)} Rb`;
-  return new Intl.NumberFormat('id-ID').format(Math.round(value));
-}
-
-function formatSignedPct(value) {
-  if (value === null || value === undefined || !Number.isFinite(value)) return '—';
-  const sign = value > 0 ? '+' : '';
-  return `${sign}${value.toFixed(2)}%`;
-}
-
-function formatPct(value) {
-  if (value === null || value === undefined || !Number.isFinite(value)) return '—';
-  return `${value.toFixed(2)}%`;
-}
-
-function formatDecimal(value, suffix = '') {
-  if (value === null || value === undefined || !Number.isFinite(value)) return '—';
-  return `${value.toFixed(2)}${suffix}`;
-}
-
-function getWeekKey(dateStr) {
-  const [y, m, d] = String(dateStr).split('-').map(Number);
-  if (!y || !m || !d) return dateStr;
-  const dt = new Date(Date.UTC(y, m - 1, d));
-  const day = dt.getUTCDay() || 7;
-  dt.setUTCDate(dt.getUTCDate() - day + 1);
-  return dt.toISOString().slice(0, 10);
-}
-
-function aggregatePrices(prices, interval) {
-  if (!Array.isArray(prices) || prices.length === 0) return [];
-  const lower = String(interval || '1d').toLowerCase();
-  const isWeekly = lower === '1w' || lower === '1wk';
-  const isMonthly = lower === '1mo' || lower === '1mth' || interval === '1M' || interval === '1B';
-  if (!isWeekly && !isMonthly) return prices;
-
-  const buckets = new Map();
-  prices.forEach((p) => {
-    if (!p.price_date || p.close_price === null) return;
-    const key = isWeekly ? getWeekKey(p.price_date) : p.price_date.slice(0, 7);
-    const existing = buckets.get(key);
-    if (!existing) {
-      buckets.set(key, { ...p });
-    } else {
-      existing.price_date = p.price_date;
-      existing.close_price = p.close_price;
-      if (p.high_price !== null) {
-        existing.high_price =
-          existing.high_price !== null ? Math.max(existing.high_price, p.high_price) : p.high_price;
-      }
-      if (p.low_price !== null) {
-        existing.low_price =
-          existing.low_price !== null ? Math.min(existing.low_price, p.low_price) : p.low_price;
-      }
-      existing.volume = (existing.volume || 0) + (p.volume || 0);
-    }
-  });
-
-  return Array.from(buckets.values());
 }
 
 function computeReturnPct(prices) {
@@ -283,44 +202,18 @@ function parseSlotsFromParams(searchParams) {
 
 export default function ComparePage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [stocks, setStocks] = useState([]);
-  const [stocksLoading, setStocksLoading] = useState(true);
-
   const [slots, setSlots] = useState(() => parseSlotsFromParams(searchParams));
   const [interval, setIntervalValue] = useState(() => searchParams.get('interval') || '1d');
   const [chartType, setChartType] = useState('candle');
   const [chartMode, setChartMode] = useState('pct');
 
-  const [compared, setCompared] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-
-  const [intradayMap, setIntradayMap] = useState({});
-  const [intradayLoading, setIntradayLoading] = useState(false);
-  const [intradayError, setIntradayError] = useState('');
-
   const intervalMeta = useMemo(() => getIntervalMeta(interval), [interval]);
   const isIntraday = Boolean(intervalMeta?.intraday);
   const effectiveRange = useMemo(() => getRangeForInterval(interval), [interval]);
 
-  useEffect(() => {
-    let cancelled = false;
-    setStocksLoading(true);
-    getStocks()
-      .then((list) => {
-        if (!cancelled) setStocks(list);
-      })
-      .catch(() => {
-        if (!cancelled) setError('Gagal memuat daftar saham.');
-      })
-      .finally(() => {
-        if (!cancelled) setStocksLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const stockList = useAsync((opts) => loadStocks(opts), []);
+  const stocks = stockList.data ?? NO_ITEMS;
+  const stocksLoading = stockList.loading;
 
   const activeTickers = useMemo(() => {
     const unique = [];
@@ -341,86 +234,40 @@ export default function ComparePage() {
     }
   }, [activeTickersKey, interval, searchParams, setSearchParams]);
 
-  useEffect(() => {
-    if (!activeTickersKey) {
-      setCompared([]);
-      setError('');
-      setLoading(false);
-      return undefined;
-    }
-
-    let cancelled = false;
-    setLoading(true);
-    setError('');
-
-    compareStocks(activeTickersKey.split(','), effectiveRange)
-      .then((data) => {
-        if (!cancelled) setCompared(data);
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setError(err?.message || 'Gagal memuat data perbandingan saham.');
-          setCompared([]);
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [activeTickersKey, effectiveRange]);
+  const comparison = useAsync(
+    () => compareStocks(activeTickersKey.split(','), effectiveRange),
+    [activeTickersKey, effectiveRange],
+    { enabled: Boolean(activeTickersKey) },
+  );
+  const compared = comparison.data ?? NO_ITEMS;
+  const loading = comparison.loading;
+  let error = '';
+  if (stockList.error) error = 'Gagal memuat daftar saham.';
+  else if (comparison.error) error = comparison.error.message || 'Gagal memuat data perbandingan saham.';
 
   const comparedIdsKey = useMemo(
     () => compared.map((item) => item.stock?.stock_id).filter(Boolean).join(','),
     [compared],
   );
 
-  useEffect(() => {
-    if (!isIntraday || !comparedIdsKey) {
-      setIntradayMap({});
-      setIntradayError('');
-      setIntradayLoading(false);
-      return undefined;
-    }
-
-    let cancelled = false;
-    const ids = comparedIdsKey.split(',').map(Number).filter(Boolean);
-    setIntradayLoading(true);
-    setIntradayError('');
-
-    Promise.allSettled(ids.map((id) => getIntradayPrices(id, interval)))
-      .then((results) => {
-        if (cancelled) return;
-        const nextMap = {};
-        let failedCount = 0;
-
-        results.forEach((res, idx) => {
-          const stockId = ids[idx];
-          if (res.status === 'fulfilled') {
-            nextMap[stockId] = res.value?.candles || [];
-          } else {
-            nextMap[stockId] = [];
-            failedCount += 1;
-          }
-        });
-
-        setIntradayMap(nextMap);
-        if (failedCount === ids.length) {
-          setIntradayError('Gagal mengambil data intraday untuk interval ini.');
-        } else if (failedCount > 0) {
-          setIntradayError('Sebagian saham belum memiliki data intraday pada interval ini.');
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setIntradayLoading(false);
+  const intradayState = useAsync(
+    async () => {
+      const ids = comparedIdsKey.split(',').map(Number).filter(Boolean);
+      const results = await Promise.allSettled(ids.map((id) => getIntradayPrices(id, interval)));
+      const map = {};
+      results.forEach((res, idx) => {
+        map[ids[idx]] = res.status === 'fulfilled' ? res.value?.candles || [] : [];
       });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [isIntraday, comparedIdsKey, interval]);
+      const failed = results.filter((res) => res.status === 'rejected').length;
+      if (failed === ids.length) throw new Error('Gagal mengambil data intraday untuk interval ini.');
+      return { map, warning: failed > 0 ? 'Sebagian saham belum memiliki data intraday pada interval ini.' : '' };
+    },
+    [comparedIdsKey, interval],
+    { enabled: isIntraday && Boolean(comparedIdsKey) },
+  );
+  const intradayMap = intradayState.data?.map ?? NO_MAP;
+  const intradayLoading = intradayState.loading;
+  const intradayError = intradayState.error?.message || intradayState.data?.warning || '';
 
   const availablePresets = useMemo(() => {
     if (stocks.length === 0) return [];
@@ -462,7 +309,7 @@ export default function ComparePage() {
       compared.map((item, idx) => {
         const activePrices = isIntraday
           ? intradayMap[item.stock.stock_id] || []
-          : aggregatePrices(item.prices, interval);
+          : aggregateByInterval(item.prices, interval);
         return {
           ...item,
           color: SERIES_COLORS[idx % SERIES_COLORS.length],
@@ -478,8 +325,6 @@ export default function ComparePage() {
     () =>
       enriched.map((item) => ({
         ticker: item.stock.ticker,
-        companyName: item.stock.company_name,
-        currency: item.stock.currency || 'IDR',
         color: item.color,
         prices: item.chartPrices,
       })),
@@ -502,22 +347,22 @@ export default function ComparePage() {
       {
         title: `Performa Terbaik (${periodLabel})`,
         winner: pickBest((e) => (isIntraday ? e.chartReturnPct : e.metrics.periodReturn), 'max'),
-        format: formatSignedPct,
+        format: (v) => pct(v),
       },
       {
         title: 'ROE Tertinggi',
         winner: pickBest((e) => e.metrics.latestFund?.roe ?? null, 'max'),
-        format: formatPct,
+        format: (v) => pct(v, { sign: false }),
       },
       {
         title: 'DER Paling Konservatif',
         winner: pickBest((e) => e.metrics.latestFund?.debt_to_equity ?? null, 'min', { nonNegativeOnly: true }),
-        format: (v) => formatDecimal(v, 'x'),
+        format: (v) => ratio(v, '×'),
       },
       {
         title: 'Volatilitas Terendah',
         winner: pickBest((e) => e.metrics.volatility, 'min', { positiveOnly: true }),
-        format: formatPct,
+        format: (v) => pct(v, { sign: false }),
       },
     ].filter((h) => h.winner !== null);
   }, [enriched, periodLabel, isIntraday]);
@@ -533,7 +378,7 @@ export default function ComparePage() {
           {
             label: 'Harga Terakhir',
             values: enriched.map((e) => e.metrics.lastClose),
-            render: (v, e) => formatCurrency(v, e.stock.currency),
+            render: (v) => idr(v),
           },
           {
             label: 'Perubahan Harian',
@@ -541,7 +386,7 @@ export default function ComparePage() {
             bestMode: 'max',
             render: (v) => (
               <span className={v > 0 ? 'text-emerald-500' : v < 0 ? 'text-rose-500' : ''}>
-                {formatSignedPct(v)}
+                {pct(v)}
               </span>
             ),
           },
@@ -551,46 +396,46 @@ export default function ComparePage() {
             bestMode: 'max',
             render: (v) => (
               <span className={v > 0 ? 'text-emerald-500' : v < 0 ? 'text-rose-500' : ''}>
-                {formatSignedPct(v)}
+                {pct(v)}
               </span>
             ),
           },
           {
             label: `Tertinggi (${effectiveRange})`,
             values: enriched.map((e) => e.metrics.periodHigh),
-            render: (v, e) => formatCurrency(v, e.stock.currency),
+            render: (v) => idr(v),
           },
           {
             label: `Terendah (${effectiveRange})`,
             values: enriched.map((e) => e.metrics.periodLow),
-            render: (v, e) => formatCurrency(v, e.stock.currency),
+            render: (v) => idr(v),
           },
           {
             label: 'Volatilitas Tahunan',
             values: enriched.map((e) => e.metrics.volatility),
             bestMode: 'min',
             bestOpts: { positiveOnly: true },
-            render: (v) => formatPct(v),
+            render: (v) => pct(v, { sign: false }),
           },
           {
             label: `Max Drawdown (${effectiveRange})`,
             values: enriched.map((e) => e.metrics.maxDrawdown),
             bestMode: 'max',
             render: (v) => (
-              <span className={v !== null && v < 0 ? 'text-rose-500' : ''}>{formatSignedPct(v)}</span>
+              <span className={v !== null && v < 0 ? 'text-rose-500' : ''}>{pct(v)}</span>
             ),
           },
           {
             label: 'Volume Terakhir',
             values: enriched.map((e) => e.metrics.volume),
             bestMode: 'max',
-            render: (v) => formatVolume(v),
+            render: (v) => compact(v),
           },
           {
             label: `Rata-rata Volume (${effectiveRange})`,
             values: enriched.map((e) => e.metrics.avgVolume),
             bestMode: 'max',
-            render: (v) => formatVolume(v),
+            render: (v) => compact(v),
           },
         ],
       },
@@ -606,7 +451,7 @@ export default function ComparePage() {
               const st = rsiStatus(v);
               return (
                 <span className="inline-flex items-center gap-1.5">
-                  <span>{formatDecimal(v)}</span>
+                  <span>{number(v)}</span>
                   {st && (
                     <span className={`rounded-badges px-1.5 py-0.5 text-[10px] font-medium ${st.cls}`}>
                       {st.label}
@@ -626,7 +471,7 @@ export default function ComparePage() {
               return (
                 <span className="inline-flex flex-wrap items-center justify-end gap-1.5">
                   <span>
-                    {formatDecimal(ind.macd)} / {formatDecimal(ind.macd_signal)}
+                    {number(ind.macd)} / {number(ind.macd_signal)}
                   </span>
                   <span
                     className={`rounded-badges px-1.5 py-0.5 text-[10px] font-medium ${
@@ -647,13 +492,13 @@ export default function ComparePage() {
                 '—'
               ) : (
                 <span>
-                  {formatCurrency(v, e.stock.currency)}{' '}
+                  {idr(v)}{' '}
                   <span
                     className={`text-xs ${
                       (e.metrics.vsSma20 ?? 0) >= 0 ? 'text-emerald-500' : 'text-rose-500'
                     }`}
                   >
-                    ({formatSignedPct(e.metrics.vsSma20)})
+                    ({pct(e.metrics.vsSma20)})
                   </span>
                 </span>
               ),
@@ -666,13 +511,13 @@ export default function ComparePage() {
                 '—'
               ) : (
                 <span>
-                  {formatCurrency(v, e.stock.currency)}{' '}
+                  {idr(v)}{' '}
                   <span
                     className={`text-xs ${
                       (e.metrics.vsSma50 ?? 0) >= 0 ? 'text-emerald-500' : 'text-rose-500'
                     }`}
                   >
-                    ({formatSignedPct(e.metrics.vsSma50)})
+                    ({pct(e.metrics.vsSma50)})
                   </span>
                 </span>
               ),
@@ -714,68 +559,68 @@ export default function ComparePage() {
             label: 'Pendapatan (Revenue)',
             values: enriched.map((e) => e.metrics.latestFund?.revenue ?? null),
             bestMode: periodType ? 'max' : null,
-            render: (v, e) => formatCompactMoney(v, e.stock.currency),
+            render: (v) => idrCompact(v),
           },
           {
             label: 'Laba Bersih (Net Income)',
             values: enriched.map((e) => e.metrics.latestFund?.net_income ?? null),
             bestMode: periodType ? 'max' : null,
-            render: (v, e) => formatCompactMoney(v, e.stock.currency),
+            render: (v) => idrCompact(v),
           },
           {
             label: 'Net Profit Margin',
             values: enriched.map((e) => e.metrics.netProfitMargin),
             bestMode: 'max',
-            render: (v) => formatPct(v),
+            render: (v) => pct(v, { sign: false }),
           },
           {
             label: 'EPS',
             values: enriched.map((e) => e.metrics.latestFund?.eps ?? null),
             bestMode: periodType ? 'max' : null,
-            render: (v, e) => formatCurrency(v, e.stock.currency),
+            render: (v) => idr(v),
           },
           {
             label: 'PER (Estimasi)',
             values: enriched.map((e) => e.metrics.estimatedPer),
             bestMode: 'min',
             bestOpts: { positiveOnly: true },
-            render: (v) => formatDecimal(v, 'x'),
+            render: (v) => ratio(v, '×'),
           },
           {
             label: 'ROE',
             values: enriched.map((e) => e.metrics.latestFund?.roe ?? null),
             bestMode: 'max',
-            render: (v) => formatPct(v),
+            render: (v) => pct(v, { sign: false }),
           },
           {
             label: 'ROA',
             values: enriched.map((e) => e.metrics.latestFund?.roa ?? null),
             bestMode: 'max',
-            render: (v) => formatPct(v),
+            render: (v) => pct(v, { sign: false }),
           },
           {
             label: 'Debt to Equity (DER)',
             values: enriched.map((e) => e.metrics.latestFund?.debt_to_equity ?? null),
             bestMode: 'min',
             bestOpts: { nonNegativeOnly: true },
-            render: (v) => formatDecimal(v, 'x'),
+            render: (v) => ratio(v, '×'),
           },
           {
             label: 'Total Aset',
             values: enriched.map((e) => e.metrics.latestFund?.total_assets ?? null),
             bestMode: 'max',
-            render: (v, e) => formatCompactMoney(v, e.stock.currency),
+            render: (v) => idrCompact(v),
           },
           {
             label: 'Total Liabilitas',
             values: enriched.map((e) => e.metrics.latestFund?.total_liabilities ?? null),
-            render: (v, e) => formatCompactMoney(v, e.stock.currency),
+            render: (v) => idrCompact(v),
           },
           {
             label: 'Total Ekuitas',
             values: enriched.map((e) => e.metrics.latestFund?.total_equity ?? null),
             bestMode: 'max',
-            render: (v, e) => formatCompactMoney(v, e.stock.currency),
+            render: (v) => idrCompact(v),
           },
         ],
       },
@@ -979,14 +824,14 @@ export default function ComparePage() {
                   <div className="relative z-10 mt-4 flex items-end justify-between gap-2">
                     <div>
                       <p className="num text-xl font-semibold text-text">
-                        {formatCurrency(metrics.lastClose, stock.currency)}
+                        {idr(metrics.lastClose)}
                       </p>
                       <p
                         className={`num mt-0.5 text-xs font-medium ${
                           isUp ? 'text-emerald-500' : isDown ? 'text-rose-500' : 'text-text-muted'
                         }`}
                       >
-                        {formatSignedPct(metrics.changePct)} hari ini
+                        {pct(metrics.changePct)} hari ini
                       </p>
                     </div>
 
@@ -1001,7 +846,7 @@ export default function ComparePage() {
                               : 'text-text'
                         }`}
                       >
-                        {isIntraday && intradayLoading ? '…' : formatSignedPct(cardReturn)}
+                        {isIntraday && intradayLoading ? '…' : pct(cardReturn)}
                       </p>
                     </div>
                   </div>

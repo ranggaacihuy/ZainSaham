@@ -7,9 +7,9 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/auth"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/models"
 	"gorm.io/gorm"
+	"zainsaham/internal/auth"
+	"zainsaham/internal/models"
 )
 
 type profileRequest struct {

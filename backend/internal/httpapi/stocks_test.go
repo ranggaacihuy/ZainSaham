@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ranggaacihuy/zainsaham/backend/internal/models"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/testutil"
+	"zainsaham/internal/models"
+	"zainsaham/internal/testutil"
 )
 
 func itoa(id uint) string {
@@ -53,7 +53,7 @@ func TestStockEndpointsShape(t *testing.T) {
 func TestQuoteReturnsLiveCandleAndStoresIt(t *testing.T) {
 	e := newEnv(t)
 	stock := testutil.Stock(t, e.db, "BBCA")
-	token := testutil.Token(t, e.db, testutil.User(t, e.db, "budi@example.test"))
+	token := testutil.Token(t, e.db, testutil.User(t, e.db, "pengguna@example.test"))
 
 	now := time.Now().UTC()
 	open := now.Add(-time.Hour)
@@ -120,7 +120,7 @@ func TestQuoteReturnsLiveCandleAndStoresIt(t *testing.T) {
 func TestQuoteErrors(t *testing.T) {
 	e := newEnv(t)
 	stock := testutil.Stock(t, e.db, "BBCA")
-	token := testutil.Token(t, e.db, testutil.User(t, e.db, "budi@example.test"))
+	token := testutil.Token(t, e.db, testutil.User(t, e.db, "pengguna@example.test"))
 
 	e.yahoo.set(func(path string, w http.ResponseWriter) { w.WriteHeader(http.StatusBadRequest) })
 

@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ranggaacihuy/zainsaham/backend/internal/auth"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/market"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/models"
 	"gorm.io/gorm"
+	"zainsaham/internal/auth"
+	"zainsaham/internal/market"
+	"zainsaham/internal/models"
 )
 
 const (

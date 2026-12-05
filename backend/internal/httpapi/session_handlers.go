@@ -6,8 +6,8 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/models"
 	"gorm.io/gorm"
+	"zainsaham/internal/models"
 )
 
 const (

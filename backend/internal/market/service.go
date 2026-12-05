@@ -2,7 +2,6 @@ package market
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -11,20 +10,18 @@ import (
 	"sync"
 	"time"
 
-	"github.com/ranggaacihuy/zainsaham/backend/internal/config"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/indicators"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/models"
 	"golang.org/x/sync/singleflight"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
+	"zainsaham/internal/config"
+	"zainsaham/internal/indicators"
+	"zainsaham/internal/models"
 )
 
 const (
 	indicatorWindow         = 200
 	maxIntradayCacheEntries = 200
 )
-
-var ErrInvalidInterval = errors.New("interval tidak valid")
 
 type IntradayResponse struct {
 	StockID  uint             `json:"stock_id"`
@@ -246,7 +243,7 @@ func (s *Service) Quote(ctx context.Context, stock *models.Stock) (*Quote, error
 func (s *Service) Intraday(ctx context.Context, stock *models.Stock, interval string) (*IntradayResponse, error) {
 	spec, ok := LookupIntradaySpec(interval)
 	if !ok {
-		return nil, ErrInvalidInterval
+		return nil, fmt.Errorf("interval tidak valid: %s", interval)
 	}
 
 	key := fmt.Sprintf("%d:%s", stock.StockID, spec.Interval)

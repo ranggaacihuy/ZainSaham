@@ -539,8 +539,6 @@ export default function AnalysisHistoryPage() {
         message={
           selected ? `Hapus riwayat ${sessionLabel(selected)} ${selected.stock?.ticker || ''} beserta seluruh isinya?` : ''
         }
-        confirmText="Hapus"
-        isDanger
         loading={deleting}
         onConfirm={removeSelected}
         onClose={() => !deleting && setConfirmDelete(false)}

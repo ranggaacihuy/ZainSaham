@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ranggaacihuy/zainsaham/backend/internal/models"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/testutil"
+	"zainsaham/internal/models"
+	"zainsaham/internal/testutil"
 )
 
 func TestStockListSearchFilterPaginationAndSummary(t *testing.T) {
@@ -70,7 +70,7 @@ func TestFundamentalsIncludePeriodType(t *testing.T) {
 
 func TestWatchlistAndDashboardIncludeSummaries(t *testing.T) {
 	e := newEnv(t)
-	user := testutil.User(t, e.db, "budi@example.test")
+	user := testutil.User(t, e.db, "pengguna@example.test")
 	token := testutil.Token(t, e.db, user)
 	bbca := testutil.StockWithMarketData(t, e.db, "BBCA", 60, 3)
 	tlkm := testutil.StockWithMarketData(t, e.db, "TLKM", 60, 2)
@@ -117,35 +117,35 @@ func TestWatchlistAndDashboardIncludeSummaries(t *testing.T) {
 
 func TestProfileUpdate(t *testing.T) {
 	e := newEnv(t)
-	user := testutil.User(t, e.db, "budi@example.test")
+	user := testutil.User(t, e.db, "pengguna@example.test")
 	testutil.User(t, e.db, "dipakai@example.test")
 	token := testutil.Token(t, e.db, user)
 
-	e.call(http.MethodPut, "/api/profile", token, map[string]any{"name": "Budi Baru", "email": "budi@example.test"}).
+	e.call(http.MethodPut, "/api/profile", token, map[string]any{"name": "Nama Baru", "email": "pengguna@example.test"}).
 		assertStatus(http.StatusOK).
 		assertPath("message", "Profil berhasil diperbarui.").
-		assertPath("data.name", "Budi Baru")
+		assertPath("data.name", "Nama Baru")
 
-	e.call(http.MethodPut, "/api/profile", token, map[string]any{"name": "Budi", "email": "baru@example.test"}).
+	e.call(http.MethodPut, "/api/profile", token, map[string]any{"name": "Pengguna Uji", "email": "baru@example.test"}).
 		assertStatus(http.StatusUnprocessableEntity).
 		assertPath("errors.current_password.0", "Kata sandi saat ini wajib diisi untuk mengubah email atau kata sandi.")
 
-	e.call(http.MethodPut, "/api/profile", token, map[string]any{"name": "Budi", "email": "baru@example.test", "current_password": "salah"}).
+	e.call(http.MethodPut, "/api/profile", token, map[string]any{"name": "Pengguna Uji", "email": "baru@example.test", "current_password": "salah"}).
 		assertStatus(http.StatusUnprocessableEntity).
 		assertPath("errors.current_password.0", "Kata sandi saat ini salah.")
 
-	e.call(http.MethodPut, "/api/profile", token, map[string]any{"name": "Budi", "email": "dipakai@example.test", "current_password": "rahasia123"}).
+	e.call(http.MethodPut, "/api/profile", token, map[string]any{"name": "Pengguna Uji", "email": "dipakai@example.test", "current_password": "rahasia123"}).
 		assertStatus(http.StatusUnprocessableEntity).
 		assertPath("errors.email.0", "Email sudah terdaftar.")
 
 	e.call(http.MethodPut, "/api/profile", token, map[string]any{
-		"name": "Budi", "email": "budi@example.test", "current_password": "rahasia123",
+		"name": "Pengguna Uji", "email": "pengguna@example.test", "current_password": "rahasia123",
 		"password": "S4ndiBaru!", "password_confirmation": "beda",
 	}).assertStatus(http.StatusUnprocessableEntity).
 		assertPath("errors.password.0", "Konfirmasi kata sandi tidak cocok.")
 
 	e.call(http.MethodPut, "/api/profile", token, map[string]any{
-		"name": "Budi", "email": "Baru@Example.test", "current_password": "rahasia123",
+		"name": "Pengguna Uji", "email": "Baru@Example.test", "current_password": "rahasia123",
 		"password": "S4ndiBaru!", "password_confirmation": "S4ndiBaru!",
 	}).assertStatus(http.StatusOK).
 		assertPath("data.email", "baru@example.test")
@@ -156,7 +156,7 @@ func TestProfileUpdate(t *testing.T) {
 
 func TestProfileDelete(t *testing.T) {
 	e := newEnv(t)
-	user := testutil.User(t, e.db, "budi@example.test")
+	user := testutil.User(t, e.db, "pengguna@example.test")
 	token := testutil.Token(t, e.db, user)
 
 	e.call(http.MethodDelete, "/api/profile", token, map[string]any{"password": "salah"}).
@@ -168,11 +168,11 @@ func TestProfileDelete(t *testing.T) {
 		assertPath("message", "Akun berhasil dihapus.")
 
 	e.call(http.MethodGet, "/api/me", token, nil).assertStatus(http.StatusUnauthorized)
-	e.call(http.MethodPost, "/api/login", "", map[string]any{"email": "budi@example.test", "password": "rahasia123"}).
+	e.call(http.MethodPost, "/api/login", "", map[string]any{"email": "pengguna@example.test", "password": "rahasia123"}).
 		assertStatus(http.StatusUnauthorized)
 
 	e.call(http.MethodPost, "/api/register", "", map[string]any{
-		"name": "Budi", "email": "budi@example.test", "password": "R4hasia!Kuat", "password_confirmation": "R4hasia!Kuat",
+		"name": "Pengguna Uji", "email": "pengguna@example.test", "password": "R4hasia!Kuat", "password_confirmation": "R4hasia!Kuat",
 	}).assertStatus(http.StatusCreated)
 
 	var archived int64
@@ -184,7 +184,7 @@ func TestProfileDelete(t *testing.T) {
 
 func TestAiSessionsListDetailAndDelete(t *testing.T) {
 	e := newEnv(t)
-	user := testutil.User(t, e.db, "budi@example.test")
+	user := testutil.User(t, e.db, "pengguna@example.test")
 	other := testutil.User(t, e.db, "lain@example.test")
 	token := testutil.Token(t, e.db, user)
 	bbca := testutil.Stock(t, e.db, "BBCA")
@@ -265,7 +265,7 @@ func TestReanalysisAndChatTouchSessionTimestamp(t *testing.T) {
 
 func TestIndexIsSeparatedFromStocks(t *testing.T) {
 	e := newEnv(t)
-	user := testutil.User(t, e.db, "budi@example.test")
+	user := testutil.User(t, e.db, "pengguna@example.test")
 	token := testutil.Token(t, e.db, user)
 	testutil.StockWithMarketData(t, e.db, "BBCA", 40, 0)
 	index := testutil.StockWithMarketData(t, e.db, "IHSG", 40, 0)

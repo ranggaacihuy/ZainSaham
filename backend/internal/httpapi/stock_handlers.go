@@ -4,13 +4,14 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/gin-gonic/gin"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/market"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/models"
 	"gorm.io/gorm"
+	"zainsaham/internal/market"
+	"zainsaham/internal/models"
 )
 
 const (
@@ -194,16 +195,24 @@ func (s *Server) stockIndicators(c *gin.Context) {
 	ok(c, rows)
 }
 
-func (s *Server) rangeCutoff(c *gin.Context, stockID uint) (*models.Date, bool) {
+func rangeParam(c *gin.Context) (int, bool) {
 	value := strings.ToUpper(strings.TrimSpace(c.Query("range")))
 	if value == "" {
-		return nil, true
+		return 0, true
 	}
 
 	months, known := rangeMonths[value]
 	if !known {
 		validationError(c, "range", "Rentang waktu tidak valid. Pilih 1B, 3B, 6B, 1T, atau 5T.")
-		return nil, false
+	}
+
+	return months, known
+}
+
+func (s *Server) rangeCutoff(c *gin.Context, stockID uint) (*models.Date, bool) {
+	months, valid := rangeParam(c)
+	if !valid || months == 0 {
+		return nil, valid
 	}
 
 	var latest models.StockPrice
@@ -291,10 +300,6 @@ func (s *Server) stockIntraday(c *gin.Context) {
 
 	data, err := s.market.Intraday(c.Request.Context(), stock, interval)
 	if err != nil {
-		if errors.Is(err, market.ErrInvalidInterval) {
-			validationError(c, "interval", "Interval tidak valid. Pilih 1m, 5m, 10m, 15m, 1h, 2h, atau 4h.")
-			return
-		}
 		log.Printf("intraday %s (%s): %v", stock.Ticker, interval, err)
 		fail(c, http.StatusBadGateway, "Data candlestick intraday belum dapat diambil dari Yahoo Finance.")
 		return
@@ -326,27 +331,16 @@ type stockCompareItem struct {
 }
 
 func (s *Server) compareStocks(c *gin.Context) {
-	rawTickers := strings.TrimSpace(c.Query("tickers"))
-	if rawTickers == "" {
-		validationError(c, "tickers", "Pilih minimal 1 saham untuk dibandingkan.")
-		return
-	}
-
 	tickers := make([]string, 0, maxCompareStocks)
-	seen := make(map[string]struct{}, maxCompareStocks)
-	for part := range strings.SplitSeq(rawTickers, ",") {
+	for part := range strings.SplitSeq(c.Query("tickers"), ",") {
 		t := strings.ToUpper(strings.TrimSpace(part))
-		if t == "" {
-			continue
-		}
-		if _, exists := seen[t]; exists {
+		if t == "" || slices.Contains(tickers, t) {
 			continue
 		}
 		if len(tickers) >= maxCompareStocks {
 			validationError(c, "tickers", "Maksimal 3 saham yang dapat dibandingkan.")
 			return
 		}
-		seen[t] = struct{}{}
 		tickers = append(tickers, t)
 	}
 
@@ -355,15 +349,9 @@ func (s *Server) compareStocks(c *gin.Context) {
 		return
 	}
 
-	rangeKey := strings.ToUpper(strings.TrimSpace(c.Query("range")))
-	months := 0
-	if rangeKey != "" {
-		m, known := rangeMonths[rangeKey]
-		if !known {
-			validationError(c, "range", "Rentang waktu tidak valid. Pilih 1B, 3B, 6B, 1T, atau 5T.")
-			return
-		}
-		months = m
+	months, valid := rangeParam(c)
+	if !valid {
+		return
 	}
 
 	stocks := []models.Stock{}

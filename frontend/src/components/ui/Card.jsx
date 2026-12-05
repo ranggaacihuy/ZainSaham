@@ -1,4 +1,4 @@
-export function Card({ title, description, action, children, className = '', bodyClassName = '', padded = true, as: Component = 'section' }) {
+export function Card({ title, description, action, children, className = '', padded = true, as: Component = 'section' }) {
   const hasHeader = title || action;
   return (
     <Component className={`rounded-cards bg-surface shadow-subtle ${className}`}>
@@ -11,7 +11,7 @@ export function Card({ title, description, action, children, className = '', bod
           {action && <div className="flex shrink-0 items-center gap-2">{action}</div>}
         </header>
       )}
-      <div className={`${padded ? 'p-5 sm:p-6' : ''} ${bodyClassName}`}>{children}</div>
+      <div className={padded ? 'p-5 sm:p-6' : ''}>{children}</div>
     </Component>
   );
 }

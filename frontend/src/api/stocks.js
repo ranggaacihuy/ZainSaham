@@ -54,7 +54,6 @@ export function getPrices(stockId, options) {
   return pricesCache.get(Number(stockId), options);
 }
 
-const intradayCache = new Map();
 const INTRADAY_TTL_MS = {
   '1m': 30 * 1000,
   '5m': 60 * 1000,
@@ -64,29 +63,25 @@ const INTRADAY_TTL_MS = {
   '2h': 5 * 60 * 1000,
   '4h': 5 * 60 * 1000,
 };
+const intradayCaches = {};
 
-export async function getIntradayPrices(stockId, interval, { force = false } = {}) {
-  const key = `${Number(stockId)}:${interval}`;
-  const now = Date.now();
-  const cached = intradayCache.get(key);
-  if (!force && cached && now < cached.expires) {
-    return cached.data;
-  }
-
-  const res = await api.get(`/stocks/${Number(stockId)}/intraday`, { params: { interval } });
-  const raw = unwrap(res);
-  const data = {
-    interval: raw?.interval || interval,
-    range: raw?.range || '',
-    timezone: raw?.timezone || 'Asia/Jakarta',
-    candles: normalizeList(raw?.candles, normalizeIntradayCandle).filter(
-      (c) => c.timestamp !== null && c.close_price !== null,
-    ),
-  };
-
-  const ttl = INTRADAY_TTL_MS[interval] || 60 * 1000;
-  intradayCache.set(key, { data, expires: now + ttl });
-  return data;
+export function getIntradayPrices(stockId, interval, options) {
+  intradayCaches[interval] ??= createCache(
+    async (id) => {
+      const res = await api.get(`/stocks/${id}/intraday`, { params: { interval } });
+      const raw = unwrap(res);
+      return {
+        interval: raw?.interval || interval,
+        range: raw?.range || '',
+        timezone: raw?.timezone || 'Asia/Jakarta',
+        candles: normalizeList(raw?.candles, normalizeIntradayCandle).filter(
+          (c) => c.timestamp !== null && c.close_price !== null,
+        ),
+      };
+    },
+    { ttl: INTRADAY_TTL_MS[interval] || 60 * 1000 },
+  );
+  return intradayCaches[interval].get(Number(stockId), options);
 }
 
 export async function getQuote(stockId) {

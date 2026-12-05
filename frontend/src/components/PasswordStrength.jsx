@@ -26,27 +26,11 @@ export function validatePassword(password = '') {
   const hasWeakPattern = WEAK_PASSWORD_PATTERNS.some((p) => lower.includes(p));
 
   const rules = [
-  {
-    id: 'length',
-    label: 'Minimal 8 karakter',
-    passed: hasLength,
-  },
-  {
-    id: 'letters',
-    label: 'Huruf besar & kecil (A–Z, a–z)',
-    passed: hasUpper && hasLower,
-  },
-  {
-    id: 'digit',
-    label: 'Mengandung angka (0–9)',
-    passed: hasDigit,
-  },
-  {
-    id: 'symbol',
-    label: 'Mengandung simbol (!@#$%^&*)',
-    passed: hasSymbol,
-  },
-];
+    { id: 'length', label: 'Minimal 8 karakter', passed: hasLength },
+    { id: 'letters', label: 'Huruf besar & kecil (A–Z, a–z)', passed: hasUpper && hasLower },
+    { id: 'digit', label: 'Mengandung angka (0–9)', passed: hasDigit },
+    { id: 'symbol', label: 'Mengandung simbol (!@#$%^&*)', passed: hasSymbol },
+  ];
 
   let errorMessage = '';
   if (length < 8) {
@@ -56,9 +40,9 @@ export function validatePassword(password = '') {
   } else if (hasSpace) {
     errorMessage = 'Kata sandi tidak boleh mengandung spasi.';
   } else if (hasRepeat) {
-    errorMessage = 'Tidak boleh mengulang karakter sama 4 kali berturut-turut.';
+    errorMessage = 'Kata sandi tidak boleh mengulang karakter yang sama 4 kali berturut-turut.';
   } else if (!hasUpper || !hasLower || !hasDigit || !hasSymbol) {
-    errorMessage = 'Wajib mengandung huruf besar, huruf kecil, angka, dan simbol (contoh: R4ngga17!).';
+    errorMessage = 'Kata sandi harus mengandung huruf besar, huruf kecil, angka, dan simbol.';
   } else if (hasWeakPattern) {
     errorMessage = 'Kata sandi terlalu umum dan mudah ditebak.';
   }
@@ -85,7 +69,7 @@ const LEVEL_META = {
 export default function PasswordStrength({ password = '' }) {
   if (!password) return null;
 
-  const { rules, isValid, level, hasSpace, hasRepeat, hasWeakPattern } = validatePassword(password);
+  const { rules, level, hasSpace, hasRepeat, hasWeakPattern } = validatePassword(password);
   const meta = LEVEL_META[level] || LEVEL_META[1];
 
   let specificWarning = '';
@@ -135,12 +119,6 @@ export default function PasswordStrength({ password = '' }) {
           </li>
         ))}
       </ul>
-
-      {!isValid && (
-        <p className="border-t border-border/70 pt-1.5 text-[11px] text-text-muted">
-          Contoh kata sandi kuat: <span className="num font-medium text-text">Z41nS4ham_!</span>
-        </p>
-      )}
     </div>
   );
 }

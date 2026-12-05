@@ -29,14 +29,7 @@ import NewsThumbnail from '../components/NewsThumbnail';
 import useAsync from '../hooks/useAsync';
 import { getDashboard } from '../api/dashboard';
 import { analysisTypeLabel } from '../api/ai';
-import { date, dateTime, idr, number, pct, signed, toneOf } from '../lib/format';
-
-const toneText = { up: 'text-up', down: 'text-down', neutral: 'text-text' };
-const tonePill = {
-  up: 'bg-up/12 text-up',
-  down: 'bg-down/12 text-down',
-  neutral: 'bg-surface-2 text-text-muted',
-};
+import { compact, date, dateTime, idr, number, pct, signed, toneOf, tonePill, toneText } from '../lib/format';
 
 const MOVER_TABS = [
   { value: 'all', label: 'Semua' },
@@ -44,28 +37,13 @@ const MOVER_TABS = [
   { value: 'losers', label: 'Top Losers' },
 ];
 
-function formatCompact(value) {
-  const num = Number(value);
-  if (!Number.isFinite(num)) return '–';
-  const abs = Math.abs(num);
-  if (abs >= 1e12) return `${number(num / 1e12, 1)} T`;
-  if (abs >= 1e9) return `${number(num / 1e9, 1)} M`;
-  if (abs >= 1e6) return `${number(num / 1e6, 1)} Jt`;
-  if (abs >= 1e3) return `${number(num / 1e3, 1)} Rb`;
-  return number(num, 0);
-}
-
 function useCountUp(target, duration = 550) {
   const [value, setValue] = useState(target ?? 0);
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   useEffect(() => {
-    if (target == null || Number.isNaN(Number(target))) return;
+    if (reduceMotion || target == null || Number.isNaN(Number(target))) return;
     const end = Number(target);
-
-    if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      setValue(end);
-      return;
-    }
 
     const start = end * 0.94;
     const startTime = performance.now();
@@ -80,9 +58,9 @@ function useCountUp(target, duration = 550) {
 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [target, duration]);
+  }, [target, duration, reduceMotion]);
 
-  return value;
+  return reduceMotion ? target ?? 0 : value;
 }
 
 function getIdxMarketStatus() {
@@ -152,13 +130,17 @@ function MarketTicker({ dashboard }) {
       className="animate-fade-up group relative mb-5 overflow-hidden rounded-cards bg-surface py-2 shadow-subtle"
       aria-label="Pita pergerakan pasar"
     >
-      <div className="mask-fade-x overflow-hidden">
+      <div className="mask-fade-x overflow-hidden motion-reduce:overflow-x-auto">
         <div
           className="flex w-max animate-marquee group-hover:[animation-play-state:paused]"
           style={{ animationDuration: `${durationSec}s` }}
         >
           {[0, 1].map((dup) => (
-            <div key={dup} className="flex shrink-0 items-center gap-2 pr-2" aria-hidden={dup === 1}>
+            <div
+              key={dup}
+              className={`flex shrink-0 items-center gap-2 pr-2 ${dup === 1 ? 'motion-reduce:hidden' : ''}`}
+              aria-hidden={dup === 1}
+            >
               {track.map((item, idx) => {
                 const tone = toneOf(item.changePct);
                 return (
@@ -201,7 +183,7 @@ function IndexCard({ dashboard }) {
 
     const list = [];
     if (summary.volume != null && Number(summary.volume) > 0) {
-      list.push({ icon: BarChart2, label: 'Volume', value: formatCompact(summary.volume) });
+      list.push({ icon: BarChart2, label: 'Volume', value: compact(summary.volume) });
     } else if (prevClose != null) {
       list.push({ icon: Activity, label: 'Penutupan Prev', value: number(prevClose, 2) });
     }
@@ -279,7 +261,6 @@ function IndexCard({ dashboard }) {
           width={640}
           height={112}
           strokeWidth={2}
-          showArea
           className="h-24 w-full sm:h-28"
         />
       </div>
@@ -423,7 +404,7 @@ function WatchlistCard({ dashboard }) {
 
                 <div className="flex justify-end">
                   {item.summary ? (
-                    <Change pctValue={item.summary.change_pct} pill />
+                    <Change pctValue={item.summary.change_pct} />
                   ) : (
                     <span className="text-xs text-text-muted">–</span>
                   )}
@@ -431,7 +412,7 @@ function WatchlistCard({ dashboard }) {
 
                 <div className="hidden justify-end sm:flex">
                   {spark.length >= 2 ? (
-                    <Sparkline values={spark} width={84} height={28} strokeWidth={1.6} showArea />
+                    <Sparkline values={spark} width={84} height={28} strokeWidth={1.6} />
                   ) : (
                     <span className="num text-xs text-text-muted">–</span>
                   )}
@@ -554,16 +535,16 @@ function MoverRow({ item, rank }) {
 
         <div className="flex shrink-0 flex-col items-end gap-1">
           <span className="num text-sm font-semibold text-text">{idr(item.summary?.close)}</span>
-          <Change pctValue={item.summary?.change_pct} pill />
+          <Change pctValue={item.summary?.change_pct} />
         </div>
 
         <div className="hidden w-24 shrink-0 flex-col items-end justify-center sm:flex">
           {spark.length >= 2 ? (
-            <Sparkline values={spark} width={96} height={32} strokeWidth={1.75} showArea />
+            <Sparkline values={spark} width={96} height={32} strokeWidth={1.75} />
           ) : (
             <>
               <span className="text-[10px] text-text-muted">Volume</span>
-              <span className="num text-xs font-medium text-text">{formatCompact(vol)}</span>
+              <span className="num text-xs font-medium text-text">{compact(vol)}</span>
             </>
           )}
         </div>

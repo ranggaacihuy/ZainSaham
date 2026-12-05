@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ranggaacihuy/zainsaham/backend/internal/models"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/testutil"
+	"zainsaham/internal/models"
+	"zainsaham/internal/testutil"
 )
 
 type chatFixture struct {
@@ -23,7 +23,7 @@ func newChatFixture(t *testing.T) *chatFixture {
 	t.Helper()
 
 	e := newEnv(t)
-	user := testutil.User(t, e.db, "budi@example.test")
+	user := testutil.User(t, e.db, "pengguna@example.test")
 
 	return &chatFixture{
 		env:   e,

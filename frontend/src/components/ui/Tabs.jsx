@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 
-export function Tabs({ items, value, onChange, variant = 'underline', label, className = '', size = 'md', columns }) {
+export function Tabs({ items, value, onChange, variant = 'underline', label, className = '', size = 'md' }) {
   const containerRef = useRef(null);
   const refs = useRef([]);
   const isSegmented = variant === 'segmented';
@@ -50,7 +50,7 @@ export function Tabs({ items, value, onChange, variant = 'underline', label, cla
       cancelAnimationFrame(raf2);
       ro.disconnect();
     };
-  }, [activeIndex, items.length, variant, size, columns]);
+  }, [activeIndex, items.length, variant, size]);
 
   const handleKeyDown = (event, index) => {
     let next = null;
@@ -71,13 +71,12 @@ export function Tabs({ items, value, onChange, variant = 'underline', label, cla
   };
 
   if (isSegmented) {
-    const layout = columns === 2 ? 'grid w-full grid-cols-2 gap-1' : 'inline-flex max-w-full gap-0.5';
     return (
       <div
         ref={containerRef}
         role="radiogroup"
         aria-label={label}
-        className={`relative ${layout} rounded-lg border border-border bg-surface p-1 ${className}`}
+        className={`relative inline-flex max-w-full gap-0.5 rounded-lg border border-border bg-surface p-1 ${className}`}
       >
         <span
           aria-hidden="true"

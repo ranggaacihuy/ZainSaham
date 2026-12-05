@@ -4,9 +4,6 @@ export default function ConfirmModal({
   isOpen,
   title,
   message,
-  confirmText = 'Ya, lanjutkan',
-  cancelText = 'Batal',
-  isDanger = false,
   loading = false,
   onConfirm,
   onClose,
@@ -20,10 +17,10 @@ export default function ConfirmModal({
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={loading}>
-            {cancelText}
+            Batal
           </Button>
-          <Button variant={isDanger ? 'danger' : 'primary'} onClick={onConfirm} disabled={loading}>
-            {loading ? 'Memproses…' : confirmText}
+          <Button variant="danger" onClick={onConfirm} disabled={loading}>
+            {loading ? 'Memproses…' : 'Hapus'}
           </Button>
         </>
       }

@@ -16,7 +16,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/ranggaacihuy/zainsaham/backend/internal/config"
+	"zainsaham/internal/config"
 )
 
 const (

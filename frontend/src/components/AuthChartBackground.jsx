@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react';
 
 export default function AuthChartBackground({
-  accent = 'monochrome',
   compact = false,
   className = '',
 }) {
@@ -165,13 +164,8 @@ export default function AuthChartBackground({
 
       if (emaPoints.length > 1) {
         const areaGrad = ctx.createLinearGradient(0, topPadding, 0, height);
-        if (accent === 'emerald') {
-          areaGrad.addColorStop(0, 'rgba(16, 185, 129, 0.14)');
-          areaGrad.addColorStop(1, 'rgba(16, 185, 129, 0)');
-        } else {
-          areaGrad.addColorStop(0, 'rgba(255, 255, 255, 0.09)');
-          areaGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-        }
+        areaGrad.addColorStop(0, 'rgba(255, 255, 255, 0.09)');
+        areaGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
 
         ctx.beginPath();
         ctx.moveTo(emaPoints[0].x, emaPoints[0].y);
@@ -196,10 +190,7 @@ export default function AuthChartBackground({
           ctx.quadraticCurveTo(emaPoints[i].x, emaPoints[i].y, xc, yc);
         }
         ctx.lineTo(lastEma.x, lastEma.y);
-        ctx.strokeStyle =
-          accent === 'emerald'
-            ? 'rgba(52, 211, 153, 0.45)'
-            : 'rgba(255, 255, 255, 0.28)';
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
         ctx.lineWidth = 1.5;
         ctx.stroke();
       }
@@ -220,14 +211,7 @@ export default function AuthChartBackground({
         const bodyTop = Math.min(yOpen, yClose);
         const bodyHeight = Math.max(Math.abs(yClose - yOpen), 2);
 
-        const wickColor =
-          accent === 'emerald'
-            ? isBull
-              ? `rgba(52, 211, 153, ${0.42 * edgeFade})`
-              : `rgba(148, 163, 184, ${0.28 * edgeFade})`
-            : `rgba(255, 255, 255, ${(isBull ? 0.34 : 0.18) * edgeFade})`;
-
-        ctx.strokeStyle = wickColor;
+        ctx.strokeStyle = `rgba(255, 255, 255, ${(isBull ? 0.34 : 0.18) * edgeFade})`;
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(x, yHigh);
@@ -235,14 +219,8 @@ export default function AuthChartBackground({
         ctx.stroke();
 
         if (isBull) {
-          ctx.fillStyle =
-            accent === 'emerald'
-              ? `rgba(16, 185, 129, ${(isCurrent ? 0.35 : 0.18) * edgeFade})`
-              : `rgba(255, 255, 255, ${(isCurrent ? 0.22 : 0.1) * edgeFade})`;
-          ctx.strokeStyle =
-            accent === 'emerald'
-              ? `rgba(52, 211, 153, ${(isCurrent ? 0.85 : 0.5) * edgeFade})`
-              : `rgba(255, 255, 255, ${(isCurrent ? 0.72 : 0.38) * edgeFade})`;
+          ctx.fillStyle = `rgba(255, 255, 255, ${(isCurrent ? 0.22 : 0.1) * edgeFade})`;
+          ctx.strokeStyle = `rgba(255, 255, 255, ${(isCurrent ? 0.72 : 0.38) * edgeFade})`;
         } else {
           ctx.fillStyle = `rgba(255, 255, 255, ${0.04 * edgeFade})`;
           ctx.strokeStyle = `rgba(255, 255, 255, ${0.18 * edgeFade})`;
@@ -257,10 +235,7 @@ export default function AuthChartBackground({
 
       ctx.save();
       ctx.setLineDash([4, 5]);
-      ctx.strokeStyle =
-        accent === 'emerald'
-          ? 'rgba(52, 211, 153, 0.35)'
-          : 'rgba(255, 255, 255, 0.22)';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(0, activeY);
@@ -269,16 +244,15 @@ export default function AuthChartBackground({
       ctx.restore();
 
       const pulse = prefersReducedMotion ? 0.35 : (Math.sin(now / 450) + 1) / 2;
-      const dotColor = accent === 'emerald' ? '52, 211, 153' : '255, 255, 255';
 
       ctx.beginPath();
       ctx.arc(activeX, activeY, 4 + pulse * 8, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(${dotColor}, ${0.22 * (1 - pulse)})`;
+      ctx.fillStyle = `rgba(255, 255, 255, ${0.22 * (1 - pulse)})`;
       ctx.fill();
 
       ctx.beginPath();
       ctx.arc(activeX, activeY, 3, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(${dotColor}, 0.9)`;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
       ctx.fill();
 
       if (!prefersReducedMotion) {
@@ -303,7 +277,7 @@ export default function AuthChartBackground({
       if (animationFrameId) cancelAnimationFrame(animationFrameId);
       resizeObserver.disconnect();
     };
-  }, [accent, compact]);
+  }, [compact]);
 
   return (
     <div className={`pointer-events-none absolute inset-0 overflow-hidden bg-obsidian ${className}`}>

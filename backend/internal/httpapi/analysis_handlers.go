@@ -6,10 +6,10 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/analysis"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/gemini"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/models"
 	"gorm.io/gorm"
+	"zainsaham/internal/analysis"
+	"zainsaham/internal/gemini"
+	"zainsaham/internal/models"
 )
 
 const defaultAIError = "AI belum dapat membalas. Silakan coba lagi."

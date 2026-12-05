@@ -9,11 +9,11 @@ import (
 	"time"
 
 	"github.com/glebarez/sqlite"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/config"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/models"
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
+	"zainsaham/internal/config"
+	"zainsaham/internal/models"
 )
 
 func Open(cfg config.Database) (*gorm.DB, error) {

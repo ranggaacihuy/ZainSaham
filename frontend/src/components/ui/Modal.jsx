@@ -2,7 +2,7 @@ import { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
-export function Modal({ open, onClose, title, children, footer, size = 'md', initialFocusRef }) {
+export function Modal({ open, onClose, title, children, footer, size = 'md' }) {
   const titleId = useId();
   const panelRef = useRef(null);
   const onCloseRef = useRef(onClose);
@@ -20,14 +20,13 @@ export function Modal({ open, onClose, title, children, footer, size = 'md', ini
     document.addEventListener('keydown', onKey);
     const { overflow } = document.body.style;
     document.body.style.overflow = 'hidden';
-    const focusTarget = initialFocusRef?.current || panelRef.current;
-    focusTarget?.focus();
+    panelRef.current?.focus();
     return () => {
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = overflow;
       if (previous instanceof HTMLElement) previous.focus();
     };
-  }, [open, initialFocusRef]);
+  }, [open]);
 
   if (!open) return null;
 

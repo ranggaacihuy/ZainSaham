@@ -21,13 +21,7 @@ import ConfirmModal from '../components/ConfirmModal';
 import SearchModal from '../components/SearchModal';
 import StockLogo from '../components/StockLogo';
 import { useWatchlist } from '../context/WatchlistContext';
-import { date, idr, number, pct, toneOf } from '../lib/format';
-
-const toneBar = {
-  up: 'bg-up',
-  down: 'bg-down',
-  neutral: 'bg-border-strong',
-};
+import { date, idr, number, pct, toneBar, toneOf } from '../lib/format';
 
 function RsiCell({ rsi, delay = 0 }) {
   const [filled, setFilled] = useState(false);
@@ -187,8 +181,6 @@ export default function WatchlistPage() {
         isOpen={Boolean(toRemove)}
         title="Hapus dari watchlist"
         message={toRemove ? `Hapus ${toRemove.stock?.ticker || 'saham ini'} dari watchlist?` : ''}
-        confirmText="Hapus"
-        isDanger
         loading={removing}
         onConfirm={confirmRemove}
         onClose={() => !removing && setToRemove(null)}
@@ -298,7 +290,7 @@ export default function WatchlistPage() {
                           {idr(summary?.close)}
                         </Td>
                         <Td num className="h-16 px-5 sm:px-6">
-                          <Change pctValue={summary?.change_pct} pill />
+                          <Change pctValue={summary?.change_pct} />
                         </Td>
                         <Td num className="h-16 px-5 sm:px-6">
                           <RsiCell rsi={summary?.rsi_14} delay={delay + 80} />

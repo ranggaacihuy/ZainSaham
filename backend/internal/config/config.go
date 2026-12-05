@@ -22,7 +22,6 @@ type App struct {
 	Env              string
 	Host             string
 	Port             string
-	CORSOrigins      []string
 	BcryptCost       int
 	SchedulerEnabled bool
 }
@@ -75,7 +74,6 @@ func Load() Config {
 			Env:              str("APP_ENV", "development"),
 			Host:             str("APP_HOST", "127.0.0.1"),
 			Port:             str("APP_PORT", "8000"),
-			CORSOrigins:      list("CORS_ALLOWED_ORIGINS", "http://localhost:3000"),
 			BcryptCost:       integer("BCRYPT_COST", 12),
 			SchedulerEnabled: boolean("SCHEDULER_ENABLED", true),
 		},
@@ -89,7 +87,7 @@ func Load() Config {
 		},
 		Gemini: Gemini{
 			APIKey:          str("GEMINI_API_KEY", ""),
-			BaseURL:         str("GEMINI_BASE_URL", "https://generativelanguage.googleapis.com"),
+			BaseURL:         "https://generativelanguage.googleapis.com",
 			Model:           str("GEMINI_MODEL", "gemini-3.6-flash"),
 			FallbackModels:  list("GEMINI_FALLBACK_MODELS", "gemini-3.5-flash-lite"),
 			Timeout:         seconds("GEMINI_TIMEOUT", 40),
@@ -99,8 +97,8 @@ func Load() Config {
 			ThinkingLevel:   str("GEMINI_THINKING_LEVEL", "low"),
 		},
 		Yahoo: Yahoo{
-			BaseURL:  str("YAHOO_FINANCE_BASE_URL", "https://query1.finance.yahoo.com"),
-			Suffix:   str("YAHOO_FINANCE_SUFFIX", ".JK"),
+			BaseURL:  "https://query1.finance.yahoo.com",
+			Suffix:   ".JK",
 			Timeout:  seconds("YAHOO_FINANCE_TIMEOUT", 20),
 			Delay:    time.Duration(integer("YAHOO_FINANCE_DELAY_MS", 800)) * time.Millisecond,
 			QuoteTTL: seconds("YAHOO_FINANCE_QUOTE_TTL", 15),
@@ -110,7 +108,7 @@ func Load() Config {
 			Limit:   integer("NEWS_LIMIT", 20),
 		},
 		Listings: Listings{
-			BaseURL: str("LISTINGS_BASE_URL", "https://scanner.tradingview.com"),
+			BaseURL: "https://scanner.tradingview.com",
 			Limit:   integer("LISTINGS_LIMIT", 100),
 		},
 	}

@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ranggaacihuy/zainsaham/backend/internal/database"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/models"
+	"zainsaham/internal/database"
+	"zainsaham/internal/models"
 )
 
 const timeseriesFixture = `{"timeseries":{"result":[

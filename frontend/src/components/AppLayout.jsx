@@ -5,6 +5,7 @@ import { displayName, useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import SearchModal from './SearchModal';
 import { Logo } from './ui/Logo';
+import { initials } from '../lib/format';
 
 const NAV_ITEMS = [
   { label: 'Dashboard', short: 'Dashboard', path: '/dashboard', icon: LayoutDashboard, match: ['/dashboard', '/'] },
@@ -28,18 +29,6 @@ function Brand() {
     >
       <Logo />
     </NavLink>
-  );
-}
-
-function initials(name) {
-  return (
-    String(name || '?')
-      .trim()
-      .split(/\s+/)
-      .slice(0, 2)
-      .map((part) => part[0])
-      .join('')
-      .toUpperCase() || '?'
   );
 }
 
@@ -107,17 +96,16 @@ export default function AppLayout() {
   const current =
     NAV_ITEMS[activeIndex] ||
     (location.pathname.startsWith('/profile') ? { label: 'Profil' } : null);
-  const mobileItems = NAV_ITEMS;
   const name = displayName(user);
   const isDark = theme === 'dark';
 
   return (
     <div className="min-h-screen bg-bg text-text">
       <header className="sticky top-0 z-30 border-b border-border bg-surface/95 backdrop-blur-md">
-        <div className="relative flex h-16 w-full items-center justify-between gap-4 px-6">
-          <div className="flex min-w-0 items-center gap-3">
+        <div className="flex h-16 w-full items-center justify-between gap-4 px-6">
+          <div className="flex min-w-0 items-center gap-3 xl:flex-1">
             <Brand />
-            <span className="hidden truncate text-sm text-text-muted sm:inline lg:hidden">
+            <span className="hidden truncate text-sm text-text-muted sm:inline xl:hidden">
               / {current?.label || 'ZainSaham'}
             </span>
           </div>
@@ -125,7 +113,7 @@ export default function AppLayout() {
           <nav
             ref={navRef}
             aria-label="Navigasi utama"
-            className="hidden items-center gap-1 lg:absolute lg:left-1/2 lg:flex lg:-translate-x-1/2"
+            className="relative hidden items-center gap-1 xl:flex"
           >
             <span
               aria-hidden="true"
@@ -161,7 +149,7 @@ export default function AppLayout() {
             })}
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 xl:flex-1 xl:justify-end">
             <SearchModal enableShortcut align="right" />
 
             <button
@@ -203,20 +191,20 @@ export default function AppLayout() {
         </div>
       </header>
 
-      <main className="w-full flex-1 px-6 pb-28 pt-8 lg:pb-16 lg:pt-8">
+      <main className="w-full flex-1 px-6 pb-28 pt-8 xl:pb-16">
         <Outlet />
       </main>
 
       <nav
         aria-label="Navigasi utama"
-        className="fixed inset-x-3 bottom-3 z-30 grid h-16 grid-cols-6 overflow-hidden rounded-badges border border-border bg-surface/95 backdrop-blur-md lg:hidden"
+        className="fixed inset-x-3 bottom-3 z-30 grid h-16 grid-cols-6 overflow-hidden rounded-badges border border-border bg-surface/95 backdrop-blur-md xl:hidden"
       >
         {activeIndex >= 0 && (
           <span
             aria-hidden="true"
             className="pointer-events-none absolute inset-y-0 left-0 flex flex-col items-center justify-center gap-1"
             style={{
-              width: `${100 / mobileItems.length}%`,
+              width: `${100 / NAV_ITEMS.length}%`,
               transform: `translate3d(${activeIndex * 100}%, 0, 0)`,
               transition: 'transform 380ms cubic-bezier(0.22, 1, 0.36, 1)',
             }}
@@ -226,7 +214,7 @@ export default function AppLayout() {
           </span>
         )}
 
-        {mobileItems.map((item, idx) => {
+        {NAV_ITEMS.map((item, idx) => {
           const active = idx === activeIndex;
           const Icon = item.icon;
           return (

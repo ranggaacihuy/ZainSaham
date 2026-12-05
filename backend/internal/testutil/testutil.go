@@ -8,12 +8,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ranggaacihuy/zainsaham/backend/internal/auth"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/config"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/database"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/indicators"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/models"
 	"gorm.io/gorm"
+	"zainsaham/internal/auth"
+	"zainsaham/internal/config"
+	"zainsaham/internal/database"
+	"zainsaham/internal/indicators"
+	"zainsaham/internal/models"
 )
 
 const BcryptCost = 4

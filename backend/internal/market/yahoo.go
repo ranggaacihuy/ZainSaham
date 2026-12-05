@@ -12,8 +12,8 @@ import (
 	"time"
 	_ "time/tzdata"
 
-	"github.com/ranggaacihuy/zainsaham/backend/internal/config"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/models"
+	"zainsaham/internal/config"
+	"zainsaham/internal/models"
 )
 
 var Ranges = []string{"5d", "1mo", "3mo", "6mo", "1y", "2y", "5y", "10y", "max"}

@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ranggaacihuy/zainsaham/backend/internal/config"
+	"zainsaham/internal/config"
 )
 
 type fakeGemini struct {

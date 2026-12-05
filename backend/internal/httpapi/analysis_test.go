@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ranggaacihuy/zainsaham/backend/internal/analysis"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/models"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/testutil"
+	"zainsaham/internal/analysis"
+	"zainsaham/internal/models"
+	"zainsaham/internal/testutil"
 )
 
 type analysisFixture struct {
@@ -22,7 +22,7 @@ func newAnalysisFixture(t *testing.T) *analysisFixture {
 	t.Helper()
 
 	e := newEnv(t)
-	user := testutil.User(t, e.db, "budi@example.test")
+	user := testutil.User(t, e.db, "pengguna@example.test")
 
 	return &analysisFixture{
 		env:   e,

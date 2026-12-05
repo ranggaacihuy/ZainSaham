@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ranggaacihuy/zainsaham/backend/internal/config"
+	"zainsaham/internal/config"
 )
 
 const maxListings = 2000

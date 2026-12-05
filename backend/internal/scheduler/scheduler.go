@@ -7,8 +7,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/ranggaacihuy/zainsaham/backend/internal/market"
 	"github.com/robfig/cron/v3"
+	"zainsaham/internal/market"
 )
 
 const timezone = "Asia/Jakarta"

@@ -3,7 +3,7 @@ package market
 import (
 	"slices"
 
-	"github.com/ranggaacihuy/zainsaham/backend/internal/models"
+	"zainsaham/internal/models"
 )
 
 type Summary struct {

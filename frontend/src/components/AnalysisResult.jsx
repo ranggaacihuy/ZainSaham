@@ -13,7 +13,7 @@ function estimateReadMinutes(text) {
 }
 
 export default function AnalysisResult({ analysis, ticker, companyName }) {
-  const [copied, setCopied] = useState(false);
+  const [copiedKey, setCopiedKey] = useState(null);
   const timerRef = useRef(null);
   const articleRef = useRef(null);
 
@@ -22,21 +22,18 @@ export default function AnalysisResult({ analysis, ticker, companyName }) {
   const readMinutes = estimateReadMinutes(reportText);
   const isLongReport = reportText.length > 900;
   const reportKey = analysis.analysis_id || `${ticker}-${analysis.created_at}`;
+  const copied = copiedKey === reportKey;
 
-  useEffect(() => {
-    setCopied(false);
-    clearTimeout(timerRef.current);
-    return () => clearTimeout(timerRef.current);
-  }, [reportKey]);
+  useEffect(() => () => clearTimeout(timerRef.current), []);
 
   const handleCopy = async () => {
     const header = [ticker, companyName, `Analisis ${typeLabel}`].filter(Boolean).join(' · ');
     const payload = header ? `${header}\n\n${reportText}` : reportText;
     try {
       await copyText(payload);
-      setCopied(true);
+      setCopiedKey(reportKey);
       clearTimeout(timerRef.current);
-      timerRef.current = setTimeout(() => setCopied(false), 1800);
+      timerRef.current = setTimeout(() => setCopiedKey(null), 1800);
     } catch {}
   };
 

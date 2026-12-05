@@ -55,6 +55,10 @@ export function compact(value) {
   return `${sign}${nf(0, 0).format(abs)}`;
 }
 
+export function ratio(value, suffix = '') {
+  return isNum(value) ? `${number(value)}${suffix}` : DASH;
+}
+
 export function idrCompact(value) {
   if (!isNum(value)) return DASH;
   const formatted = compact(Math.abs(value));
@@ -122,6 +126,19 @@ export function intradayTick(unixSeconds, tickMarkType) {
   if (tickMarkType === 1 || tickMarkType === 2) return intradayDayFmt.format(d);
   return intradayTimeFmt.format(d);
 }
+
+export function initials(name) {
+  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+  return parts.slice(0, 2).map((part) => part[0]).join('').toUpperCase() || '?';
+}
+
+export const toneText = { up: 'text-up', down: 'text-down', neutral: 'text-text-muted' };
+export const toneBar = { up: 'bg-up', down: 'bg-down', neutral: 'bg-border-strong' };
+export const tonePill = {
+  up: 'bg-up/12 text-up',
+  down: 'bg-down/12 text-down',
+  neutral: 'bg-surface-2 text-text-muted',
+};
 
 export function toneOf(value) {
   if (!isNum(value) || value === 0) return 'neutral';

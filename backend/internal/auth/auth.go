@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ranggaacihuy/zainsaham/backend/internal/models"
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
+	"zainsaham/internal/models"
 )
 
 const (

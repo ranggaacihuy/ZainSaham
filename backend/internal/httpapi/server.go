@@ -6,10 +6,10 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/analysis"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/config"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/market"
 	"gorm.io/gorm"
+	"zainsaham/internal/analysis"
+	"zainsaham/internal/config"
+	"zainsaham/internal/market"
 )
 
 type Server struct {
@@ -48,12 +48,9 @@ func (s *Server) Router() *gin.Engine {
 		log.Printf("panic: %v", recovered)
 		fail(c, http.StatusInternalServerError, "Terjadi kesalahan pada server.")
 	}))
-	router.Use(cors(s.cfg.CORSOrigins))
 
 	router.NoRoute(func(c *gin.Context) { fail(c, http.StatusNotFound, "Endpoint tidak ditemukan.") })
 	router.NoMethod(func(c *gin.Context) { fail(c, http.StatusMethodNotAllowed, "Metode tidak diizinkan.") })
-
-	router.GET("/up", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"status": "ok"}) })
 
 	api := router.Group("/api")
 	api.POST("/register", s.register)
@@ -91,5 +88,4 @@ func (s *Server) Router() *gin.Engine {
 	private.DELETE("/ai-sessions/:sessionId", s.deleteSession)
 
 	return router
-
 }

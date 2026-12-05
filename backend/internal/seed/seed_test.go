@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ranggaacihuy/zainsaham/backend/internal/config"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/market"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/models"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/testutil"
+	"zainsaham/internal/config"
+	"zainsaham/internal/market"
+	"zainsaham/internal/models"
+	"zainsaham/internal/testutil"
 )
 
 func chart(symbol, name string) map[string]any {

@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ranggaacihuy/zainsaham/backend/internal/models"
+	"zainsaham/internal/models"
 )
 
 var fundamentalFields = []string{

@@ -10,9 +10,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/ranggaacihuy/zainsaham/backend/internal/gemini"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/models"
 	"gorm.io/gorm"
+	"zainsaham/internal/gemini"
+	"zainsaham/internal/models"
 )
 
 var Types = []string{"teknikal", "fundamental", "sentimen", "combined", "menyeluruh"}

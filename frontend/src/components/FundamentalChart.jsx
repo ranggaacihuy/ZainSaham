@@ -2,7 +2,7 @@ import { Fragment, useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { Tabs, Table, TableWrap, THead, TBody, Tr, Th, Td } from './ui';
 import useElementWidth from '../hooks/useElementWidth';
-import { compact, date, idr, idrCompact, number } from '../lib/format';
+import { compact, date, idr, idrCompact, ratio } from '../lib/format';
 
 const CHART_H = 200;
 const AXIS_H = 20;
@@ -12,8 +12,6 @@ const PERIOD_OPTIONS = [
   { value: 'quarterly', label: 'Kuartalan' },
   { value: 'annual', label: 'Tahunan' },
 ];
-
-const ratio = (v, suffix = '') => (v === null || v === undefined ? '–' : `${number(v)}${suffix}`);
 
 export default function FundamentalChart({ fundamentals = [], periodType, onTypeChange }) {
   const [expanded, setExpanded] = useState(null);

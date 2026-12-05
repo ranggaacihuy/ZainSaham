@@ -14,13 +14,13 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/analysis"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/config"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/gemini"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/httpapi"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/market"
-	"github.com/ranggaacihuy/zainsaham/backend/internal/testutil"
 	"gorm.io/gorm"
+	"zainsaham/internal/analysis"
+	"zainsaham/internal/config"
+	"zainsaham/internal/gemini"
+	"zainsaham/internal/httpapi"
+	"zainsaham/internal/market"
+	"zainsaham/internal/testutil"
 )
 
 func TestMain(m *testing.M) {
@@ -124,7 +124,7 @@ func newEnv(t *testing.T) *env {
 	})
 
 	marketService := market.NewService(db, config.Yahoo{BaseURL: yahooURL, Suffix: ".JK", Timeout: 5 * time.Second, QuoteTTL: 15 * time.Second}, config.News{BaseURL: yahooURL, Limit: 20})
-	server := httpapi.NewServer(db, config.App{BcryptCost: testutil.BcryptCost, CORSOrigins: []string{"http://localhost:3000"}}, marketService, analysis.NewService(db, client))
+	server := httpapi.NewServer(db, config.App{BcryptCost: testutil.BcryptCost}, marketService, analysis.NewService(db, client))
 
 	return &env{t: t, db: db, router: server.Router(), gemini: geminiUp, yahoo: yahooUp}
 }
